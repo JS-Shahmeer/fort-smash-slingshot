@@ -1,0 +1,54 @@
+{
+  "expo": {
+    "name": "Fort Smash",
+    "slug": "fort-smash",
+    "version": "0.1.0",
+    "scheme": "fortsmash",
+    "orientation": "landscape",
+    "icon": "./assets/icon.png",
+    "userInterfaceStyle": "light",
+    "backgroundColor": "#6EC6FF",
+    "ios": {
+      "supportsTablet": true,
+      "bundleIdentifier": "com.jsshahmeer.fortsmash",
+      "requireFullScreen": true
+    },
+    "android": {
+      "package": "com.jsshahmeer.fortsmash",
+      "adaptiveIcon": {
+        "backgroundColor": "#6EC6FF",
+        "foregroundImage": "./assets/android-icon-foreground.png",
+        "backgroundImage": "./assets/android-icon-background.png",
+        "monochromeImage": "./assets/android-icon-monochrome.png"
+      },
+      "predictiveBackGestureEnabled": false
+    },
+    "web": {
+      "favicon": "./assets/favicon.png",
+      "output": "single"
+    },
+    "plugins": [
+      "expo-router",
+      "expo-font",
+      "expo-audio",
+      [
+        "expo-splash-screen",
+        {
+          "image": "./assets/splash-icon.png",
+          "imageWidth": 160,
+          "resizeMode": "contain",
+          "backgroundColor": "#6EC6FF"
+        }
+      ],
+      [
+        "expo-screen-orientation",
+        {
+          "initialOrientation": "LANDSCAPE"
+        }
+      ]
+    ],
+    "experiments": {
+      "typedRoutes": false
+    }
+  }
+}
