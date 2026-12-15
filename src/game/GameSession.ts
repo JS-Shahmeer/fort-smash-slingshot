@@ -6,7 +6,7 @@ import { playSfx } from '@/audio/AudioManager';
 import type { SoundName } from '@/audio/sounds';
 import { haptics } from '@/audio/haptics';
 import { Camera } from './camera/Camera';
-import { FRUIT_PHYSICS } from './entities/fruits';
+import { ABILITY, FRUIT_PHYSICS, MINI_GRAPE } from './entities/fruits';
 import { GOBLIN_SPEC } from './entities/goblins';
 import type { LevelData } from './levels/schema';
 import { COLOR_SETS, PARTICLE_POOL, PARTICLE_STRIDE, Particles, Shape } from './Particles';
@@ -26,7 +26,8 @@ export type Phase = 'intro' | 'aiming' | 'flying' | 'settling' | 'won' | 'lost';
 
 export type BlockModel = { id: number; slot: number; m: Material; w: number; h: number; damage: 0 | 1 | 2; fixed: boolean };
 export type GoblinModel = { id: number; slot: number; r: number; hat: 'none' | 'helmet' | 'crown'; hurt: boolean };
-export type FruitModel = { id: number; slot: number; type: FruitType; state: FruitState };
+/** `ability`: 'ready' while a launched fruit can still use its power, 'used' after. `mini`: a split-off grape. */
+export type FruitModel = { id: number; slot: number; type: FruitType; state: FruitState; mini: boolean; ability: 'ready' | 'used' | 'none' };
 export type FruitState = 'queued' | 'loaded' | 'flying' | 'spent';
 export type RenderModel = { blocks: BlockModel[]; goblins: GoblinModel[]; fruits: FruitModel[] };
 export type FloatText = { id: number; x: number; y: number; text: string; color: string; born: number; big?: boolean };
@@ -54,7 +55,15 @@ export type SessionEvents = {
 
 type BlockEnt = BlockModel & { kind: 'block'; body: Matter.Body; hp: number; maxHp: number; points: number; alive: boolean };
 type GoblinEnt = GoblinModel & { kind: 'goblin'; body: Matter.Body; hp: number; maxHp: number; alive: boolean };
-type FruitEnt = FruitModel & { kind: 'fruit'; body: Matter.Body | null; launchedAt: number; slowSince: number; hit: boolean; squash: number };
+type FruitEnt = FruitModel & {
+  kind: 'fruit';
+  body: Matter.Body | null;
+  launchedAt: number;
+  slowSince: number;
+  hit: boolean;
+  squash: number;
+  boomerangUntil: number;
+};
 type Ent = BlockEnt | GoblinEnt | FruitEnt;
 
 const deg = Math.PI / 180;
@@ -176,9 +185,25 @@ export class GameSession {
       this.byBody.set(body.id, ent);
       this.world.add(body);
     }
-    for (const type of this.level.fruits) {
-      this.fruits.push({ kind: 'fruit', id: id++, slot: this.slots++, type, state: 'queued', body: null, launchedAt: 0, slowSince: -1, hit: false, squash: 0 });
-    }
+    const fruit = (type: FruitType, state: FruitState, mini: boolean): FruitEnt => ({
+      kind: 'fruit',
+      id: id++,
+      slot: this.slots++,
+      type,
+      state,
+      mini,
+      ability: 'none',
+      body: null,
+      launchedAt: 0,
+      slowSince: -1,
+      hit: false,
+      squash: 0,
+      boomerangUntil: -1,
+    });
+    for (const type of this.level.fruits) this.fruits.push(fruit(type, 'queued', false));
+    // Split grapes get their render slots up front; they stay 'spent' (hidden) until the split.
+    const grapes = this.level.fruits.filter((t) => t === 'grape').length;
+    for (let i = 0; i < grapes * MINI_GRAPE.count; i++) this.fruits.push(fruit('grape', 'spent', true));
   }
 
   private disposed = false;
@@ -213,6 +238,7 @@ export class GameSession {
     if (!this.paused) {
       this.time += dt;
       this.world.timeScale = this.time < this.slowMoUntil ? 0.3 : 1;
+      this.applyFruitForces(dt * this.world.timeScale);
       this.world.advance(dt);
       this.particles.update(dt * this.world.timeScale);
       this.updateTurn();
@@ -353,6 +379,14 @@ export class GameSession {
       this.pointerMode = 'none';
       return 'pan';
     }
+    if (this.phase === 'flying') {
+      const f = this.fruits.find((x) => x.state === 'flying' && x.ability === 'ready');
+      if (f) {
+        this.useAbility(f);
+        this.pointerMode = 'none';
+        return 'pan';
+      }
+    }
     const p = this.camera.toScreen(this.pouch.x, this.pouch.y);
     const near = Math.hypot(sx - p.x, sy - p.y) < SLING.grabRadius;
     if (this.phase === 'aiming' && this.loaded && near) {
@@ -432,6 +466,7 @@ export class GameSession {
     Body.setVelocity(body, { x: -dx * SLING.power, y: -dy * SLING.power });
     f.body = body;
     f.state = 'flying';
+    f.ability = 'ready';
     f.launchedAt = this.time;
     f.squash = -0.6; // negative = stretch along the launch direction
     this.byBody.set(body.id, f);
@@ -464,6 +499,7 @@ export class GameSession {
     this.byBody.delete(f.body.id);
     f.body = null;
     f.state = 'spent';
+    if (f.ability === 'ready') f.ability = 'used';
     this.emitModel();
   }
 
@@ -480,6 +516,11 @@ export class GameSession {
       [eb, a],
     ] as const) {
       if (e?.kind === 'fruit' && speed > 2) {
+        // After the first solid hit only the Cherry Bomb can still go off.
+        if (!e.hit && e.ability === 'ready' && e.type !== 'cherry') {
+          e.ability = 'used';
+          this.emitModel();
+        }
         e.hit = true;
         e.squash = Math.min(1, speed / 14);
         if (speed > 5 && e.body) {
@@ -507,7 +548,10 @@ export class GameSession {
     if (fruitGoblin) dmg *= DAMAGE.directHitBonus;
     if (ea) this.damage(ea, dmg);
     if (eb) this.damage(eb, dmg);
-    if (impulse > 60) haptics.heavy();
+    if (impulse > 60) {
+      haptics.heavy();
+      this.camera.shake(Math.min(8, impulse / 20));
+    }
   }
 
   private damage(e: Ent, dmg: number) {
@@ -579,6 +623,118 @@ export class GameSession {
     playSfx(name, volume);
   }
 
+  // ================================================================== abilities
+
+  /** Tap while a fruit is flying: each Fruit Squad member has one power. */
+  private useAbility(f: FruitEnt) {
+    const b = f.body;
+    if (!b) return;
+    f.ability = 'used';
+    const { x, y } = b.position;
+    const v = b.velocity;
+    const speed = Math.hypot(v.x, v.y) || 1;
+    haptics.medium();
+    switch (f.type) {
+      case 'cherry':
+        this.explode(f);
+        return; // explode emits the model
+      case 'banana':
+        f.boomerangUntil = this.time + ABILITY.banana.ms;
+        Body.setVelocity(b, { x: v.x * 1.1, y: Math.min(v.y, 0) - ABILITY.banana.lift });
+        Body.setAngularVelocity(b, -0.45);
+        this.particles.burst(x, y, 8, { colors: COLOR_SETS.banana, shape: Shape.Star, speed: 3, size: [6, 10], life: 450 });
+        playSfx('boost', 0.7);
+        break;
+      case 'grape': {
+        const ang = Math.atan2(v.y, v.x);
+        const minis = this.fruits.filter((m) => m.mini && m.state === 'spent' && !m.body).slice(0, MINI_GRAPE.count);
+        minis.forEach((m, i) => {
+          const a = ang + (i % 2 === 0 ? -1 : 1) * MINI_GRAPE.spread * (1 + Math.floor(i / 2));
+          const body = Bodies.circle(x, y, MINI_GRAPE.radius, {
+            density: FRUIT_PHYSICS.grape.density,
+            restitution: FRUIT_PHYSICS.grape.restitution,
+            friction: FRUIT_PHYSICS.grape.friction,
+            frictionAir: FRUIT_AIR_FRICTION,
+            sleepThreshold: 1e9,
+          });
+          this.world.add(body);
+          Body.setVelocity(body, { x: Math.cos(a) * speed, y: Math.sin(a) * speed });
+          m.body = body;
+          m.state = 'flying';
+          m.launchedAt = this.time;
+          m.hit = false;
+          m.slowSince = -1;
+          m.squash = -0.4;
+          this.byBody.set(body.id, m);
+        });
+        this.particles.burst(x, y, 10, { colors: COLOR_SETS.grape, shape: Shape.Circle, speed: 3.5, size: [5, 10], life: 450 });
+        playSfx('pop', 0.9);
+        break;
+      }
+      case 'watermelon':
+        Body.setMass(b, b.mass * ABILITY.watermelon.massScale);
+        Body.setVelocity(b, { x: v.x * 0.35, y: Math.max(v.y, 0) + ABILITY.watermelon.slam });
+        f.squash = -0.5;
+        this.particles.burst(x, y, 8, { colors: COLOR_SETS.watermelon, shape: Shape.Circle, speed: 2.5, size: [6, 12], life: 400 });
+        playSfx('whoosh', 1);
+        break;
+      case 'pineapple': {
+        const k = Math.max(speed, ABILITY.pineapple.speed) / speed;
+        Body.setVelocity(b, { x: v.x * k, y: v.y * k });
+        f.squash = -0.8;
+        this.particles.burst(x, y, 12, { colors: COLOR_SETS.fire, shape: Shape.Star, speed: 4, size: [6, 12], life: 500 });
+        playSfx('boost', 1);
+        break;
+      }
+    }
+    this.emitModel();
+  }
+
+  /** Cherry Bomb: blast that shoves and damages everything nearby, then the cherry is gone. */
+  private explode(f: FruitEnt) {
+    const b = f.body;
+    if (!b) return;
+    const { x, y } = b.position;
+    const { radius, push, damage } = ABILITY.cherry;
+    for (const e of [...this.blocks, ...this.goblins]) {
+      if (!e.alive) continue;
+      const p = e.body.position;
+      const dx = p.x - x;
+      const dy = p.y - y;
+      const d = Math.hypot(dx, dy);
+      if (d > radius) continue;
+      const fall = 1 - d / radius;
+      if (!e.body.isStatic) {
+        const kick = (push * fall) / Math.max(1, Math.sqrt(e.body.mass / 3));
+        Matter.Sleeping.set(e.body, false);
+        Body.setVelocity(e.body, { x: e.body.velocity.x + (dx / (d || 1)) * kick, y: e.body.velocity.y + (dy / (d || 1)) * kick - kick * 0.3 });
+        Body.setAngularVelocity(e.body, e.body.angularVelocity + (Math.random() - 0.5) * 0.2 * fall);
+      }
+      this.damage(e, damage * fall);
+    }
+    this.particles.burst(x, y, 18, { colors: COLOR_SETS.fire, shape: Shape.Star, speed: 8, size: [10, 18], life: 700, up: 1 });
+    this.particles.burst(x, y, 10, { colors: COLOR_SETS.dust, shape: Shape.Circle, speed: 3, size: [16, 30], life: 800, gravity: -0.03 });
+    this.particles.burst(x, y, 8, { colors: COLOR_SETS.cherry, shape: Shape.Circle, speed: 6, size: [5, 10], life: 600 });
+    playSfx('boom', 1);
+    haptics.heavy();
+    this.camera.shake(12);
+    this.world.remove(b);
+    this.byBody.delete(b.id);
+    f.body = null;
+    f.state = 'spent';
+    this.emitModel();
+  }
+
+  /** Continuous forces: the Banana Boomerang curves back while its power lasts. */
+  private applyFruitForces(dt: number) {
+    const k = dt / 16.67;
+    for (const f of this.fruits) {
+      if (!f.body || f.boomerangUntil < this.time) continue;
+      const v = f.body.velocity;
+      Body.setVelocity(f.body, { x: v.x - ABILITY.banana.pull * k, y: v.y - GRAVITY_PER_STEP * 0.6 * k });
+    }
+  }
+
   // ================================================================== camera
 
   private updateCamera(dt: number) {
@@ -595,7 +751,7 @@ export class GameSession {
     this.events.onModel({
       blocks: this.blocks.filter((b) => b.alive).map(({ id, slot, m, w, h, damage, fixed }) => ({ id, slot, m, w, h, damage, fixed })),
       goblins: this.goblins.filter((g) => g.alive).map(({ id, slot, r, hat, hurt }) => ({ id, slot, r, hat, hurt })),
-      fruits: this.fruits.map(({ id, slot, type, state }) => ({ id, slot, type, state })),
+      fruits: this.fruits.map(({ id, slot, type, state, mini, ability }) => ({ id, slot, type, state, mini, ability })),
     });
   }
 
@@ -624,7 +780,7 @@ export class GameSession {
     this.out.poses.set(poses);
 
     const cam = this.camera;
-    this.out.camera.set([cam.x, cam.y, cam.zoom]);
+    this.out.camera.set([cam.x + cam.shakeX, cam.y + cam.shakeY, cam.zoom]);
 
     const dx = this.pouch.x - SLING.x;
     const dy = this.pouch.y + SLING.restY;

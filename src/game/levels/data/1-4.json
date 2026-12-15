@@ -1,0 +1,50 @@
+{
+  "id": "1-4",
+  "name": "Round the Back",
+  "width": 1900,
+  "fruits": ["banana", "banana", "cherry"],
+  "hint": "Tap the Banana Boomerang past the wall so it curves back!",
+  "blocks": [
+    {
+      "m": "stone",
+      "x": 1000,
+      "y": 100.0,
+      "w": 40,
+      "h": 200
+    },
+    {
+      "m": "wood",
+      "x": 1080,
+      "y": 30.0,
+      "w": 20,
+      "h": 60
+    },
+    {
+      "m": "wood",
+      "x": 1180,
+      "y": 30.0,
+      "w": 20,
+      "h": 60
+    },
+    {
+      "m": "wood",
+      "x": 1130,
+      "y": 71.0,
+      "w": 140,
+      "h": 20
+    }
+  ],
+  "goblins": [
+    {
+      "x": 1130,
+      "y": 22,
+      "size": "medium"
+    },
+    {
+      "x": 1130,
+      "y": 98,
+      "size": "small"
+    }
+  ],
+  "stars": [10000, 16000, 22000]
+}

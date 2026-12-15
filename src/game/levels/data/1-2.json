@@ -3,7 +3,7 @@
   "name": "Twin Towers",
   "width": 1650,
   "fruits": ["cherry", "cherry", "cherry"],
-  "hint": "Hit high to topple a tower onto its neighbour.",
+  "hint": "Tap while the Cherry Bomb is flying to make it explode!",
   "blocks": [
     { "m": "wood", "x": 940, "y": 60, "w": 20, "h": 120 },
     { "m": "wood", "x": 1020, "y": 60, "w": 20, "h": 120 },

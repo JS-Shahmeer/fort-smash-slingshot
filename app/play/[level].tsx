@@ -8,6 +8,7 @@ import { CreamPanel, OutlinedText, ScreenBackdrop, WoodButton } from '@/componen
 import { HUD } from '@/components/game/HUD';
 import { LevelCompleteOverlay, LevelFailedOverlay, PauseOverlay } from '@/components/game/Overlays';
 import { GameSession, type FloatText, type LevelResult, type Phase, type RenderModel } from '@/game/GameSession';
+import { ABILITY_HINT } from '@/game/entities/fruits';
 import { getLevel, hasLevel, nextLevelId, type LevelData } from '@/game/levels';
 import { PARTICLE_POOL, PARTICLE_STRIDE } from '@/game/Particles';
 import { GameCanvas } from '@/game/render/GameCanvas';
@@ -126,6 +127,7 @@ function Game({ level }: { level: LevelData }) {
   });
   const gesture = useSimultaneousGestures(pan, pinch);
 
+  const readyFruit = model.fruits.find((f) => f.state === 'flying' && f.ability === 'ready' && !f.mini);
   const levelLabel = `${level.id}  ${level.name}`;
   const next = nextLevelId(level.id);
   const toLevels = () => router.back();
@@ -139,6 +141,16 @@ function Game({ level }: { level: LevelData }) {
       </GestureDetector>
 
       {!result && <HUD score={score} levelLabel={levelLabel} fruits={model.fruits} onPause={() => setPause(true)} onRestart={onRestart} />}
+
+      {readyFruit && !result && (
+        <Animated.View key={readyFruit.id} entering={FadeIn.duration(150)} style={styles.tapWrap} pointerEvents="none">
+          <View style={styles.tapPill}>
+            <OutlinedText style={[type.h3, { fontSize: 20 }]} stroke={2}>
+              {ABILITY_HINT[readyFruit.type]}
+            </OutlinedText>
+          </View>
+        </Animated.View>
+      )}
 
       {phase === 'intro' && (
         <Animated.View key={attempt} entering={FadeIn.delay(150)} style={styles.introWrap} pointerEvents="none">
@@ -213,5 +225,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     maxWidth: 520,
   },
+  tapWrap: { position: 'absolute', top: 64, left: 0, right: 0, alignItems: 'center' },
+  tapPill: { backgroundColor: 'rgba(61,35,20,0.55)', borderRadius: 18, paddingHorizontal: 16, paddingVertical: 4 },
   hint: { color: colors.panel, textAlign: 'center', marginTop: 2 },
 });

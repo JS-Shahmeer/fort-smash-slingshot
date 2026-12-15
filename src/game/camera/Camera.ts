@@ -169,7 +169,21 @@ export class Camera {
     this.tzoom = this.zoom;
   }
 
+  private shakeAmt = 0;
+  /** Screen-shake offset in world units, added on top of x/y when drawing. */
+  shakeX = 0;
+  shakeY = 0;
+
+  /** Kick the camera; `px` is the starting amplitude in screen pixels. */
+  shake(px: number) {
+    this.shakeAmt = Math.max(this.shakeAmt, px);
+  }
+
   update(dtMs: number) {
+    this.shakeAmt *= Math.exp(-dtMs / 90);
+    if (this.shakeAmt < 0.3) this.shakeAmt = 0;
+    this.shakeX = ((Math.random() * 2 - 1) * this.shakeAmt) / this.zoom;
+    this.shakeY = ((Math.random() * 2 - 1) * this.shakeAmt) / this.zoom;
     if (this.isManual) return;
     this.zoom = smooth(this.zoom, this.tzoom, this.rate, dtMs);
     this.x = this.clampX(smooth(this.x, this.tx, this.rate, dtMs));

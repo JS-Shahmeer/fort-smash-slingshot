@@ -43,6 +43,7 @@ export const COLOR_SETS = {
   watermelon: [12, 15, 4],
   pineapple: [16, 13, 4],
   dust: [17, 17, 8],
+  fire: [9, 16, 12],
 } as const;
 
 type P = {

@@ -15,6 +15,7 @@ export const SOUNDS = {
   goblinLaugh: require('../../assets/sounds/goblinLaugh.wav'),
   starChime: require('../../assets/sounds/starChime.wav'),
   pop: require('../../assets/sounds/pop.wav'),
+  boom: require('../../assets/sounds/boom.wav'),
   boost: require('../../assets/sounds/boost.wav'),
   winJingle: require('../../assets/sounds/winJingle.wav'),
   failJingle: require('../../assets/sounds/failJingle.wav'),
