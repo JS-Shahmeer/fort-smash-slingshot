@@ -1,42 +1,169 @@
 import { router, useLocalSearchParams } from 'expo-router';
-import { StyleSheet, Text, View } from 'react-native';
-import Animated, { ZoomIn } from 'react-native-reanimated';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { GestureDetector, usePanGesture, usePinchGesture, useSimultaneousGestures } from 'react-native-gesture-handler';
+import Animated, { FadeIn, FadeOut, ZoomIn, useSharedValue } from 'react-native-reanimated';
 import { Icon } from '@/art/Icons';
-import { playSfx } from '@/audio/AudioManager';
-import { CreamPanel, ScreenBackdrop, WoodButton } from '@/components';
-import { useProgressStore, type StarCount } from '@/store/progressStore';
+import { CreamPanel, OutlinedText, ScreenBackdrop, WoodButton } from '@/components';
+import { HUD } from '@/components/game/HUD';
+import { LevelCompleteOverlay, LevelFailedOverlay, PauseOverlay } from '@/components/game/Overlays';
+import { GameSession, type FloatText, type LevelResult, type Phase, type RenderModel } from '@/game/GameSession';
+import { getLevel, hasLevel, nextLevelId, type LevelData } from '@/game/levels';
+import { PARTICLE_POOL, PARTICLE_STRIDE } from '@/game/Particles';
+import { GameCanvas } from '@/game/render/GameCanvas';
+import { useProgressStore } from '@/store/progressStore';
 import { colors, type } from '@/theme';
 
-/**
- * TEMPORARY placeholder for the gameplay screen (built in step 2).
- * The test buttons record a result so level unlocking and star saving can be tried on a phone.
- */
-export default function Play() {
-  const { level } = useLocalSearchParams<{ level: string }>();
+export default function PlayScreen() {
+  const { level: id = '1-1' } = useLocalSearchParams<{ level: string }>();
+  const level = getLevel(id);
+  const [attempt, setAttempt] = useState(0);
+  if (!level) return <ComingSoon id={id} />;
+  return <Game key={`${id}#${attempt}`} level={level} onRestart={() => setAttempt((a) => a + 1)} />;
+}
+
+function Game({ level, onRestart }: { level: LevelData; onRestart: () => void }) {
+  const { width, height } = useWindowDimensions();
+  const worldId = Number(level.id.split('-')[0]);
+
+  const poses = useSharedValue<number[]>([]);
+  const camera = useSharedValue<number[]>([0, 0, 1]);
+  const aim = useSharedValue<number[]>([0, 0, 0, 0, 0, 0]);
+  const trajectory = useSharedValue<number[]>([]);
+  const particles = useSharedValue<number[]>(new Array(PARTICLE_POOL * PARTICLE_STRIDE).fill(0));
+
+  const [model, setModel] = useState<RenderModel>({ blocks: [], goblins: [], fruits: [] });
+  const [score, setScore] = useState(0);
+  const [phase, setPhase] = useState<Phase>('intro');
+  const [floats, setFloats] = useState<FloatText[]>([]);
+  const [result, setResult] = useState<LevelResult | null>(null);
+  const [paused, setPaused] = useState(false);
+  const [best] = useState(() => useProgressStore.getState().levels[level.id]?.bestScore ?? 0);
   const complete = useProgressStore((s) => s.completeLevel);
-  const [world, index] = (level ?? '1-1').split('-').map(Number);
 
-  const finish = (stars: StarCount) => {
-    complete(level ?? '1-1', stars, stars * 10000);
-    playSfx('winJingle');
-    router.back();
-  };
+  const sessionRef = useRef<GameSession | null>(null);
 
+  useEffect(() => {
+    const session = new GameSession(
+      level,
+      width,
+      height,
+      { poses, camera, aim, trajectory, particles },
+      {
+        onModel: setModel,
+        onScore: setScore,
+        onPhase: setPhase,
+        onFloat: (f) => {
+          setFloats((list) => [...list.slice(-12), f]);
+          setTimeout(() => setFloats((list) => list.filter((x) => x.id !== f.id)), 1500);
+        },
+        onResult: (r) => {
+          if (r.won) complete(level.id, r.stars, r.score);
+          setResult(r);
+        },
+      },
+    );
+    sessionRef.current = session;
+    session.start();
+    return () => session.dispose();
+    // The session lives for one attempt; screen size changes are rare in a landscape-locked game.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  const setPause = useCallback((p: boolean) => {
+    sessionRef.current?.setPaused(p);
+    setPaused(p);
+  }, []);
+
+  const pan = usePanGesture({
+    runOnJS: true,
+    minDistance: 0,
+    maxPointers: 1,
+    onBegin: (e) => {
+      sessionRef.current?.pointerDown(e.x, e.y);
+    },
+    onUpdate: (e) => {
+      sessionRef.current?.pointerMove(e.x, e.y, e.translationX, e.translationY);
+    },
+    onFinalize: () => {
+      sessionRef.current?.pointerUp();
+    },
+  });
+  const pinch = usePinchGesture({
+    runOnJS: true,
+    onActivate: (e) => {
+      sessionRef.current?.beginPinch(e.focalX, e.focalY);
+    },
+    onUpdate: (e) => {
+      sessionRef.current?.pinch(e.scale, e.focalX, e.focalY);
+    },
+  });
+  const gesture = useSimultaneousGestures(pan, pinch);
+
+  const levelLabel = `${level.id}  ${level.name}`;
+  const next = nextLevelId(level.id);
+  const toLevels = () => router.back();
+
+  return (
+    <View style={styles.root}>
+      <GestureDetector gesture={gesture}>
+        <View style={StyleSheet.absoluteFill} collapsable={false}>
+          <GameCanvas width={width} height={height} worldId={worldId} model={model} out={{ poses, camera, aim, trajectory, particles }} floats={floats} />
+        </View>
+      </GestureDetector>
+
+      {!result && <HUD score={score} levelLabel={levelLabel} fruits={model.fruits} onPause={() => setPause(true)} onRestart={onRestart} />}
+
+      {phase === 'intro' && (
+        <Animated.View entering={FadeIn.delay(150)} exiting={FadeOut} style={styles.introWrap} pointerEvents="none">
+          <Animated.View entering={ZoomIn.delay(150).springify().damping(10)} style={styles.introPlank}>
+            <OutlinedText style={[type.h1, { fontSize: 32, textAlign: 'center' }]} stroke={3}>
+              {level.name}
+            </OutlinedText>
+            {level.hint ? <Text style={[type.body, styles.hint]}>{level.hint}</Text> : null}
+          </Animated.View>
+        </Animated.View>
+      )}
+
+      {paused && !result && (
+        <PauseOverlay
+          onResume={() => setPause(false)}
+          onRestart={onRestart}
+          onLevels={() => {
+            setPause(false);
+            toLevels();
+          }}
+        />
+      )}
+
+      {result?.won && (
+        <LevelCompleteOverlay
+          score={result.score}
+          stars={result.stars}
+          best={best}
+          hasNext={!!next && hasLevel(next)}
+          onReplay={onRestart}
+          onNext={() => next && router.replace({ pathname: '/play/[level]', params: { level: next } })}
+          onMenu={toLevels}
+        />
+      )}
+      {result && !result.won && <LevelFailedOverlay onRetry={onRestart} onMenu={toLevels} />}
+    </View>
+  );
+}
+
+function ComingSoon({ id }: { id: string }) {
+  const [world] = id.split('-').map(Number);
   return (
     <View style={styles.root}>
       <ScreenBackdrop worldId={world} pan={false} />
       <View style={styles.center}>
         <Animated.View entering={ZoomIn.springify().damping(11)}>
-          <CreamPanel title={`Level ${world}-${index}`} style={{ width: 460 }}>
-            <Text style={[type.body, styles.copy]}>
-              The slingshot and physics arrive in the next update. For now you can mark this level as beaten to test unlocking and star saving.
+          <CreamPanel title={`Level ${id}`} style={{ width: 420 }}>
+            <Text style={[type.body, { color: colors.textDark, textAlign: 'center', marginBottom: 14 }]}>
+              The goblins are still building this fort. More levels arrive in the next update!
             </Text>
-            <View style={styles.row}>
-              {([1, 2, 3] as StarCount[]).map((s) => (
-                <WoodButton key={s} size="sm" variant="secondary" label={'★'.repeat(s)} accessibilityLabel={`Win with ${s} stars`} onPress={() => finish(s)} />
-              ))}
-            </View>
-            <View style={[styles.row, { marginTop: 10 }]}>
+            <View style={{ alignItems: 'center' }}>
               <WoodButton size="sm" variant="wood" icon={<Icon name="list" size={20} />} label="Levels" onPress={() => router.back()} />
             </View>
           </CreamPanel>
@@ -47,8 +174,18 @@ export default function Play() {
 }
 
 const styles = StyleSheet.create({
-  root: { flex: 1 },
+  root: { flex: 1, backgroundColor: colors.skyTop },
   center: { flex: 1, alignItems: 'center', justifyContent: 'center' },
-  copy: { color: colors.textDark, textAlign: 'center', marginBottom: 14 },
-  row: { flexDirection: 'row', justifyContent: 'center', gap: 12 },
+  introWrap: { position: 'absolute', top: '18%', left: 0, right: 0, alignItems: 'center' },
+  introPlank: {
+    backgroundColor: 'rgba(107,62,31,0.88)',
+    borderColor: colors.panelBorder,
+    borderWidth: 4,
+    borderRadius: 18,
+    paddingHorizontal: 26,
+    paddingVertical: 6,
+    alignItems: 'center',
+    maxWidth: 520,
+  },
+  hint: { color: colors.panel, textAlign: 'center', marginTop: 2 },
 });

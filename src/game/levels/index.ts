@@ -1,0 +1,26 @@
+import { LEVELS_PER_WORLD, WORLDS, levelId, type WorldId } from './worlds';
+import type { LevelData } from './schema';
+
+/**
+ * Level registry. To add a level: drop a JSON file in ./data (see schema.ts for the format)
+ * and add one line here. Metro can't import a folder dynamically, so the list is explicit.
+ */
+const LEVELS: Record<string, LevelData> = {
+  '1-1': require('./data/1-1.json'),
+  '1-2': require('./data/1-2.json'),
+  '1-3': require('./data/1-3.json'),
+};
+
+export const getLevel = (id: string): LevelData | undefined => LEVELS[id];
+
+export const hasLevel = (id: string) => id in LEVELS;
+
+/** The id of the level after `id`, crossing into the next world; undefined after the last one. */
+export function nextLevelId(id: string): string | undefined {
+  const [w, i] = id.split('-').map(Number);
+  if (i < LEVELS_PER_WORLD) return levelId(w as WorldId, i + 1);
+  if (w < WORLDS.length) return levelId((w + 1) as WorldId, 1);
+  return undefined;
+}
+
+export type { LevelData } from './schema';

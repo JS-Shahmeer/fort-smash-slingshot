@@ -1,0 +1,15 @@
+{
+  "id": "1-1",
+  "name": "Knock Knock",
+  "width": 1500,
+  "fruits": ["cherry", "cherry", "cherry"],
+  "hint": "Drag the cherry back, aim, and let go!",
+  "blocks": [
+    { "m": "wood", "x": 1000, "y": 45, "w": 20, "h": 90 },
+    { "m": "wood", "x": 1110, "y": 45, "w": 20, "h": 90 },
+    { "m": "wood", "x": 1055, "y": 101, "w": 150, "h": 20 },
+    { "m": "wood", "x": 1055, "y": 131, "w": 40, "h": 40 }
+  ],
+  "goblins": [{ "x": 1055, "y": 22, "size": "medium" }],
+  "stars": [6000, 16000, 24000]
+}
