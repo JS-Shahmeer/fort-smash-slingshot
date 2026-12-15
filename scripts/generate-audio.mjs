@@ -124,15 +124,30 @@ function noiseBurst(sec, a, d, cutoffLo, cutoffHi) {
 
 // ---------------------------------------------------------------- effects
 const sfx = {
-  tap: () => sweep(0.09, (t) => 620 + t * 4000, (t) => env(t, 0.003, 0.03)),
+  tap: () =>
+    sweep(
+      0.09,
+      (t) => 620 + t * 4000,
+      (t) => env(t, 0.003, 0.03),
+    ),
 
   creak: () => {
-    const s = sweep(0.75, (t) => 95 + 40 * Math.sin(t * 9) + t * 30, (t) => env(t, 0.05, 0.35) * (0.6 + 0.4 * Math.sin(t * 60)), saw);
+    const s = sweep(
+      0.75,
+      (t) => 95 + 40 * Math.sin(t * 9) + t * 30,
+      (t) => env(t, 0.05, 0.35) * (0.6 + 0.4 * Math.sin(t * 60)),
+      saw,
+    );
     return lowpass(s, 1400);
   },
 
   stretch: () =>
-    sweep(0.45, (t) => 180 + t * 700 + 18 * Math.sin(t * 70), (t) => Math.min(1, t * 12) * (1 - t / 0.5), tri),
+    sweep(
+      0.45,
+      (t) => 180 + t * 700 + 18 * Math.sin(t * 70),
+      (t) => Math.min(1, t * 12) * (1 - t / 0.5),
+      tri,
+    ),
 
   whoosh: () => {
     const out = buf(0.5);
@@ -146,13 +161,22 @@ const sfx = {
   woodCrack: () =>
     mix(
       noiseBurst(0.3, 0.001, 0.05, 400, 5000),
-      sweep(0.3, (t) => 160 - t * 200, (t) => env(t, 0.002, 0.06) * 0.8, tri),
+      sweep(
+        0.3,
+        (t) => 160 - t * 200,
+        (t) => env(t, 0.002, 0.06) * 0.8,
+        tri,
+      ),
     ),
 
   iceShatter: () => {
     const pings = [2400, 3100, 3700, 2900, 4300].map((f, k) => {
       const delay = Math.round(k * 0.035 * SR);
-      const p = sweep(0.55, () => f, (t) => env(t, 0.001, 0.09) * 0.5);
+      const p = sweep(
+        0.55,
+        () => f,
+        (t) => env(t, 0.001, 0.09) * 0.5,
+      );
       const out = buf(0.6);
       out.set(p.subarray(0, out.length - delay), delay);
       return out;
@@ -162,15 +186,32 @@ const sfx = {
 
   stoneThud: () =>
     mix(
-      sweep(0.45, (t) => 85 - t * 40, (t) => env(t, 0.002, 0.12)),
+      sweep(
+        0.45,
+        (t) => 85 - t * 40,
+        (t) => env(t, 0.002, 0.12),
+      ),
       noiseBurst(0.45, 0.002, 0.06, 0, 900).map((v) => v * 0.6),
     ),
 
-  splat: () => mix(noiseBurst(0.3, 0.004, 0.07, 200, 1800), sweep(0.3, (t) => 300 - t * 600, (t) => env(t, 0.003, 0.05) * 0.5)),
+  splat: () =>
+    mix(
+      noiseBurst(0.3, 0.004, 0.07, 200, 1800),
+      sweep(
+        0.3,
+        (t) => 300 - t * 600,
+        (t) => env(t, 0.003, 0.05) * 0.5,
+      ),
+    ),
 
   goblinDefeat: () =>
     mix(
-      sweep(0.5, (t) => 520 * Math.pow(0.25, t / 0.5) + 30 * Math.sin(t * 50), (t) => env(t, 0.01, 0.25), square),
+      sweep(
+        0.5,
+        (t) => 520 * Math.pow(0.25, t / 0.5) + 30 * Math.sin(t * 50),
+        (t) => env(t, 0.01, 0.25),
+        square,
+      ),
       noiseBurst(0.5, 0.001, 0.05, 1000).map((v) => v * 0.4),
     ),
 
@@ -179,7 +220,12 @@ const sfx = {
     const hits = [0, 0.2, 0.4, 0.62];
     hits.forEach((h, k) => {
       const f0 = 330 - k * 25;
-      const s = sweep(0.17, (t) => f0 + 60 * Math.sin(t * 40), (t) => env(t, 0.01, 0.06), square);
+      const s = sweep(
+        0.17,
+        (t) => f0 + 60 * Math.sin(t * 40),
+        (t) => env(t, 0.01, 0.06),
+        square,
+      );
       lowpass(s, 1800);
       out.set(s.subarray(0, Math.min(s.length, out.length - Math.round(h * SR))), Math.round(h * SR));
     });
@@ -188,14 +234,51 @@ const sfx = {
 
   starChime: () =>
     mix(
-      sweep(0.9, () => 1318.5, (t) => env(t, 0.002, 0.3)),
-      sweep(0.9, () => 1975.5, (t) => env(t, 0.002, 0.2) * 0.5),
-      sweep(0.9, () => 2637, (t) => env(t, 0.002, 0.12) * 0.3),
+      sweep(
+        0.9,
+        () => 1318.5,
+        (t) => env(t, 0.002, 0.3),
+      ),
+      sweep(
+        0.9,
+        () => 1975.5,
+        (t) => env(t, 0.002, 0.2) * 0.5,
+      ),
+      sweep(
+        0.9,
+        () => 2637,
+        (t) => env(t, 0.002, 0.12) * 0.3,
+      ),
     ),
 
-  pop: () => sweep(0.15, (t) => 900 - t * 3000, (t) => env(t, 0.002, 0.04)),
+  pop: () =>
+    sweep(
+      0.15,
+      (t) => 900 - t * 3000,
+      (t) => env(t, 0.002, 0.04),
+    ),
 
-  boost: () => mix(sfx.whoosh(), sweep(0.5, (t) => 200 + t * 900, (t) => env(t, 0.02, 0.2) * 0.4, saw)),
+  boom: () =>
+    mix(
+      noiseBurst(0.9, 0.003, 0.22, 0, 1400),
+      sweep(
+        0.9,
+        (t) => 70 - t * 30,
+        (t) => env(t, 0.004, 0.3),
+      ),
+      noiseBurst(0.2, 0.001, 0.03, 1500).map((v) => v * 0.5),
+    ),
+
+  boost: () =>
+    mix(
+      sfx.whoosh(),
+      sweep(
+        0.5,
+        (t) => 200 + t * 900,
+        (t) => env(t, 0.02, 0.2) * 0.4,
+        saw,
+      ),
+    ),
 
   winJingle: () => {
     const notes = [523.25, 659.25, 783.99, 1046.5];
@@ -203,7 +286,19 @@ const sfx = {
     notes.forEach((f, k) => {
       const start = Math.round(k * 0.14 * SR);
       const len = k === notes.length - 1 ? 1.0 : 0.3;
-      const s = mix(sweep(len, () => f, (t) => env(t, 0.005, len / 3), tri), sweep(len, () => f * 2, (t) => env(t, 0.005, len / 5) * 0.3));
+      const s = mix(
+        sweep(
+          len,
+          () => f,
+          (t) => env(t, 0.005, len / 3),
+          tri,
+        ),
+        sweep(
+          len,
+          () => f * 2,
+          (t) => env(t, 0.005, len / 5) * 0.3,
+        ),
+      );
       for (let i = 0; i < s.length && start + i < out.length; i++) out[start + i] += s[i];
     });
     return out;
@@ -215,7 +310,12 @@ const sfx = {
     notes.forEach((f, k) => {
       const start = Math.round(k * 0.28 * SR);
       const len = k === notes.length - 1 ? 0.8 : 0.3;
-      const s = sweep(len, (t) => f * (1 + 0.01 * Math.sin(t * 30)), (t) => env(t, 0.01, len / 2), tri);
+      const s = sweep(
+        len,
+        (t) => f * (1 + 0.01 * Math.sin(t * 30)),
+        (t) => env(t, 0.01, len / 2),
+        tri,
+      );
       for (let i = 0; i < s.length && start + i < out.length; i++) out[start + i] += s[i];
     });
     return out;
@@ -250,14 +350,46 @@ function music() {
     [41, [60, 65, 69]],
   ];
   const melody = [
-    [72, 0.5], [74, 0.5], [76, 1], [79, 1], [76, 1],
-    [74, 0.5], [76, 0.5], [74, 1], [71, 1], [67, 1],
-    [69, 0.5], [71, 0.5], [72, 1], [76, 1], [72, 1],
-    [72, 0.5], [74, 0.5], [77, 1], [76, 0.5], [74, 0.5], [72, 1],
-    [72, 0.5], [74, 0.5], [76, 1], [79, 1], [81, 1],
-    [79, 0.5], [76, 0.5], [74, 1], [71, 1], [74, 1],
-    [72, 0.5], [71, 0.5], [69, 1], [72, 1], [76, 1],
-    [77, 1], [76, 0.5], [74, 0.5], [72, 2],
+    [72, 0.5],
+    [74, 0.5],
+    [76, 1],
+    [79, 1],
+    [76, 1],
+    [74, 0.5],
+    [76, 0.5],
+    [74, 1],
+    [71, 1],
+    [67, 1],
+    [69, 0.5],
+    [71, 0.5],
+    [72, 1],
+    [76, 1],
+    [72, 1],
+    [72, 0.5],
+    [74, 0.5],
+    [77, 1],
+    [76, 0.5],
+    [74, 0.5],
+    [72, 1],
+    [72, 0.5],
+    [74, 0.5],
+    [76, 1],
+    [79, 1],
+    [81, 1],
+    [79, 0.5],
+    [76, 0.5],
+    [74, 1],
+    [71, 1],
+    [74, 1],
+    [72, 0.5],
+    [71, 0.5],
+    [69, 1],
+    [72, 1],
+    [76, 1],
+    [77, 1],
+    [76, 0.5],
+    [74, 0.5],
+    [72, 2],
   ];
 
   for (let bar = 0; bar < bars; bar++) {

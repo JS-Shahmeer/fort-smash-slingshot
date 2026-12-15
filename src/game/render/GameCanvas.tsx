@@ -11,7 +11,7 @@ import { useBlink, useSeconds } from '@/art/useAnimationClock';
 import { getWorld } from '../levels/worlds';
 import { PARTICLE_COLORS, PARTICLE_POOL, PARTICLE_STRIDE } from '../Particles';
 import { SLING } from '../physics/constants';
-import { FRUIT_PHYSICS } from '../entities/fruits';
+import { FRUIT_PHYSICS, MINI_GRAPE } from '../entities/fruits';
 import {
   POSE_STRIDE,
   TRAJECTORY_DOTS,
@@ -200,7 +200,8 @@ function GoblinView({ g, poses, t, index }: { g: GoblinModel; poses: SharedValue
 }
 
 function FruitView({ f, poses, aim, t }: { f: FruitModel; poses: SharedValue<number[]>; aim: SharedValue<number[]>; t: SharedValue<number> }) {
-  const r = FRUIT_PHYSICS[f.type].radius / FRUIT_INFO[f.type].radiusScale;
+  const r = f.mini ? MINI_GRAPE.radius / FRUIT_INFO.grape.radiusScale : FRUIT_PHYSICS[f.type].radius / FRUIT_INFO[f.type].radiusScale;
+  const ready = f.state === 'flying' && f.ability === 'ready';
   const loaded = f.state === 'loaded';
   const blink = useBlink(t, 3.2, f.slot * 0.7);
 
@@ -241,9 +242,17 @@ function FruitView({ f, poses, aim, t }: { f: FruitModel; poses: SharedValue<num
 
   return (
     <Group transform={transform}>
-      <Fruit type={f.type} r={r} eyeOpen={blink} lookX={lookX} lookY={lookY} mood={loaded ? 'determined' : 'happy'} />
+      {ready && <AbilityRing r={r} t={t} />}
+      <Fruit type={f.type} r={r} eyeOpen={blink} lookX={lookX} lookY={lookY} face={!f.mini} mood={loaded ? 'determined' : 'happy'} />
     </Group>
   );
+}
+
+/** Pulsing ring around a flying fruit whose power is ready: the "tap now" cue. */
+function AbilityRing({ r, t }: { r: number; t: SharedValue<number> }) {
+  const radius = useDerivedValue(() => r + 6 + Math.sin(t.value * 12) * 3);
+  const opacity = useDerivedValue(() => 0.55 + Math.sin(t.value * 12) * 0.25);
+  return <Circle cx={0} cy={0} r={radius} color="#FFF07A" style="stroke" strokeWidth={4} opacity={opacity} />;
 }
 
 // ------------------------------------------------------------------ particles

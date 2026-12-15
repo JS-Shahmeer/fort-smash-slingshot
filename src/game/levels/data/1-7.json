@@ -1,0 +1,69 @@
+{
+  "id": "1-7",
+  "name": "Heavy Landing",
+  "width": 1900,
+  "fruits": ["watermelon", "watermelon", "cherry"],
+  "hint": "Tap the Watermelon Tank above the fort to slam down!",
+  "blocks": [
+    {
+      "m": "wood",
+      "x": 1040,
+      "y": 35.0,
+      "w": 20,
+      "h": 70
+    },
+    {
+      "m": "wood",
+      "x": 1260,
+      "y": 35.0,
+      "w": 20,
+      "h": 70
+    },
+    {
+      "m": "stone",
+      "x": 1150,
+      "y": 83.0,
+      "w": 260,
+      "h": 24
+    },
+    {
+      "m": "wood",
+      "x": 1100,
+      "y": 126.0,
+      "w": 20,
+      "h": 60
+    },
+    {
+      "m": "wood",
+      "x": 1200,
+      "y": 126.0,
+      "w": 20,
+      "h": 60
+    },
+    {
+      "m": "wood",
+      "x": 1150,
+      "y": 167.0,
+      "w": 140,
+      "h": 20
+    }
+  ],
+  "goblins": [
+    {
+      "x": 1110,
+      "y": 22,
+      "size": "medium"
+    },
+    {
+      "x": 1190,
+      "y": 22,
+      "size": "medium"
+    },
+    {
+      "x": 1150,
+      "y": 112,
+      "size": "small"
+    }
+  ],
+  "stars": [15000, 21000, 27000]
+}

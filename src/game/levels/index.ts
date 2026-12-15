@@ -9,6 +9,16 @@ const LEVELS: Record<string, LevelData> = {
   '1-1': require('./data/1-1.json'),
   '1-2': require('./data/1-2.json'),
   '1-3': require('./data/1-3.json'),
+  '1-4': require('./data/1-4.json'),
+  '1-5': require('./data/1-5.json'),
+  '1-6': require('./data/1-6.json'),
+  '1-7': require('./data/1-7.json'),
+  '1-8': require('./data/1-8.json'),
+  '1-9': require('./data/1-9.json'),
+  '1-10': require('./data/1-10.json'),
+  '2-1': require('./data/2-1.json'),
+  '2-2': require('./data/2-2.json'),
+  '2-3': require('./data/2-3.json'),
 };
 
 export const getLevel = (id: string): LevelData | undefined => LEVELS[id];
