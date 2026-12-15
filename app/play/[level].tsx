@@ -2,7 +2,7 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { GestureDetector, usePanGesture, usePinchGesture, useSimultaneousGestures } from 'react-native-gesture-handler';
-import Animated, { FadeIn, FadeOut, ZoomIn, useSharedValue } from 'react-native-reanimated';
+import Animated, { FadeIn, ZoomIn, useSharedValue } from 'react-native-reanimated';
 import { Icon } from '@/art/Icons';
 import { CreamPanel, OutlinedText, ScreenBackdrop, WoodButton } from '@/components';
 import { HUD } from '@/components/game/HUD';
@@ -17,12 +17,11 @@ import { colors, type } from '@/theme';
 export default function PlayScreen() {
   const { level: id = '1-1' } = useLocalSearchParams<{ level: string }>();
   const level = getLevel(id);
-  const [attempt, setAttempt] = useState(0);
   if (!level) return <ComingSoon id={id} />;
-  return <Game key={`${id}#${attempt}`} level={level} onRestart={() => setAttempt((a) => a + 1)} />;
+  return <Game key={id} level={level} />;
 }
 
-function Game({ level, onRestart }: { level: LevelData; onRestart: () => void }) {
+function Game({ level }: { level: LevelData }) {
   const { width, height } = useWindowDimensions();
   const worldId = Number(level.id.split('-')[0]);
 
@@ -38,26 +37,48 @@ function Game({ level, onRestart }: { level: LevelData; onRestart: () => void })
   const [floats, setFloats] = useState<FloatText[]>([]);
   const [result, setResult] = useState<LevelResult | null>(null);
   const [paused, setPaused] = useState(false);
-  const [best] = useState(() => useProgressStore.getState().levels[level.id]?.bestScore ?? 0);
+  const [best, setBest] = useState(() => useProgressStore.getState().levels[level.id]?.bestScore ?? 0);
+  const sessionRef = useRef<GameSession | null>(null);
+  // Restarting reuses this screen (canvas + gesture detector stay mounted); only the session is rebuilt.
+  const [attempt, setAttempt] = useState(0);
+  const onRestart = useCallback(() => {
+    sessionRef.current?.dispose();
+    sessionRef.current = null;
+    setModel({ blocks: [], goblins: [], fruits: [] });
+    setScore(0);
+    setPhase('intro');
+    setFloats([]);
+    setResult(null);
+    setPaused(false);
+    setBest(useProgressStore.getState().levels[level.id]?.bestScore ?? 0);
+    setAttempt((a) => a + 1);
+  }, [level.id]);
   const complete = useProgressStore((s) => s.completeLevel);
 
-  const sessionRef = useRef<GameSession | null>(null);
-
   useEffect(() => {
+    let alive = true;
+    const timers = new Set<ReturnType<typeof setTimeout>>();
+
     const session = new GameSession(
       level,
       width,
       height,
       { poses, camera, aim, trajectory, particles },
       {
-        onModel: setModel,
-        onScore: setScore,
-        onPhase: setPhase,
+        onModel: (m) => alive && setModel(m),
+        onScore: (v) => alive && setScore(v),
+        onPhase: (p) => alive && setPhase(p),
         onFloat: (f) => {
+          if (!alive) return;
           setFloats((list) => [...list.slice(-12), f]);
-          setTimeout(() => setFloats((list) => list.filter((x) => x.id !== f.id)), 1500);
+          const t = setTimeout(() => {
+            timers.delete(t);
+            if (alive) setFloats((list) => list.filter((x) => x.id !== f.id));
+          }, 1500);
+          timers.add(t);
         },
         onResult: (r) => {
+          if (!alive) return;
           if (r.won) complete(level.id, r.stars, r.score);
           setResult(r);
         },
@@ -65,10 +86,15 @@ function Game({ level, onRestart }: { level: LevelData; onRestart: () => void })
     );
     sessionRef.current = session;
     session.start();
-    return () => session.dispose();
-    // The session lives for one attempt; screen size changes are rare in a landscape-locked game.
+    return () => {
+      alive = false;
+      timers.forEach(clearTimeout);
+      if (sessionRef.current === session) sessionRef.current = null;
+      session.dispose();
+    };
+    // One session per attempt; screen size changes are rare in a landscape-locked game.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }, [attempt]);
 
   const setPause = useCallback((p: boolean) => {
     sessionRef.current?.setPaused(p);
@@ -115,7 +141,7 @@ function Game({ level, onRestart }: { level: LevelData; onRestart: () => void })
       {!result && <HUD score={score} levelLabel={levelLabel} fruits={model.fruits} onPause={() => setPause(true)} onRestart={onRestart} />}
 
       {phase === 'intro' && (
-        <Animated.View entering={FadeIn.delay(150)} exiting={FadeOut} style={styles.introWrap} pointerEvents="none">
+        <Animated.View key={attempt} entering={FadeIn.delay(150)} style={styles.introWrap} pointerEvents="none">
           <Animated.View entering={ZoomIn.delay(150).springify().damping(10)} style={styles.introPlank}>
             <OutlinedText style={[type.h1, { fontSize: 32, textAlign: 'center' }]} stroke={3}>
               {level.name}

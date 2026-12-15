@@ -19,6 +19,8 @@ const { Bodies, Body } = Matter;
 /** Values per entity in the pose array: x, y, angle, vx, vy, extra (fruit squash). */
 export const POSE_STRIDE = 6;
 export const TRAJECTORY_DOTS = 22;
+/** Screen pixels of finger travel for a full-power pull. */
+const PULL_PX = 120;
 
 export type Phase = 'intro' | 'aiming' | 'flying' | 'settling' | 'won' | 'lost';
 
@@ -103,12 +105,16 @@ export class GameSession {
     private out: SessionOutputs,
     private events: SessionEvents,
   ) {
-    this.camera = new Camera(width, height, level.width);
+    const xs = [...level.blocks.map((b) => b.x + b.w / 2), ...level.goblins.map((g) => g.x + 30)];
+    const xsLeft = level.blocks.map((b) => b.x - b.w / 2);
+    const fortRight = xs.length ? Math.max(...xs) : level.width - 200;
+    const fortTop = Math.max(0, ...level.blocks.map((b) => b.y + b.h / 2), ...level.goblins.map((g) => g.y + 30));
+    this.fortX = xsLeft.length ? (Math.min(...xsLeft) + fortRight) / 2 : level.width - 400;
+    this.camera = new Camera(width, height, level.width, fortRight, fortTop);
     this.world = new PhysicsWorld((a, b, s) => this.onImpact(a, b, s));
     this.build();
-    const xs = this.blocks.map((b) => b.body.position.x);
-    this.fortX = xs.length ? (Math.min(...xs) + Math.max(...xs)) / 2 : level.width - 400;
-    this.camera.targetOverview();
+    // Intro: start close on the fort, then pull back to the aiming view that shows it all.
+    this.camera.targetLookAt(this.fortX, 2.5, this.camera.baseZoom);
     this.camera.snap();
     this.emitModel();
     this.writeOutputs();
@@ -175,9 +181,12 @@ export class GameSession {
     }
   }
 
+  private disposed = false;
+
   start() {
     this.lastFrame = Date.now();
     const loop = () => {
+      if (this.disposed) return;
       const now = Date.now();
       const dt = Math.min(50, now - this.lastFrame);
       this.lastFrame = now;
@@ -188,6 +197,8 @@ export class GameSession {
   }
 
   dispose() {
+    if (this.disposed) return;
+    this.disposed = true;
     cancelAnimationFrame(this.raf);
     this.world.dispose();
   }
@@ -254,7 +265,7 @@ export class GameSession {
 
     switch (this.phase) {
       case 'intro':
-        if (t > 1100 && t < 1200) this.camera.targetSling(2.2);
+        if (t > 1000 && t < 1100) this.camera.targetSling(1.8);
         if (t > 2300) this.beginAiming();
         break;
       case 'flying':
@@ -364,11 +375,13 @@ export class GameSession {
       return;
     }
     if (this.pointerMode !== 'pull' || !this.loaded) return;
-    const w = this.camera.toWorld(sx, sy);
+    // Finger travel maps to pull at a fixed rate, whatever the zoom: a full pull is PULL_PX of drag.
+    const rest = this.camera.toScreen(SLING.x, -SLING.restY);
     const restX = SLING.x;
     const restY = -SLING.restY;
-    let dx = w.x - restX;
-    let dy = w.y - restY;
+    const k = SLING.maxPull / PULL_PX;
+    let dx = (sx - rest.x) * k;
+    let dy = (sy - rest.y) * k;
     const len = Math.hypot(dx, dy);
     if (len > SLING.maxPull) {
       dx = (dx / len) * SLING.maxPull;

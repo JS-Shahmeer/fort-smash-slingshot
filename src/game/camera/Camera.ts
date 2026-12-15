@@ -2,6 +2,9 @@ import { SLING } from '../physics/constants';
 
 export type CameraState = { x: number; y: number; zoom: number };
 
+/** Where the slingshot sits across the screen in the aiming view (fraction of width). */
+const SLING_SCREEN_X = 0.2;
+
 const smooth = (current: number, target: number, rate: number, dtMs: number) => current + (target - current) * (1 - Math.exp((-rate * dtMs) / 1000));
 
 /**
@@ -20,6 +23,10 @@ export class Camera {
   readonly baseZoom: number;
   readonly minZoom: number;
   readonly maxZoom: number;
+  /** Zoom that fits the slingshot and the whole fort on screen: the default aiming view. */
+  readonly fitZoom: number;
+  /** Zoom used while aiming and following. Starts at fitZoom; pinching changes it and it sticks. */
+  preferredZoom: number;
   readonly groundY: number;
   private tx = 0;
   private ty = 0;
@@ -31,17 +38,24 @@ export class Camera {
     readonly W: number,
     readonly H: number,
     readonly levelWidth: number,
+    /** Right-most edge of the fort and its top height (world units), used to frame the level. */
+    fortRight: number,
+    fortTop: number,
   ) {
     this.groundY = H * 0.86;
     this.baseZoom = Math.min(1.3, Math.max(0.5, H / 500));
-    const span = levelWidth - this.leftLimitAt(1) + 60;
-    this.minZoom = Math.min(this.baseZoom, Math.max(0.3, W / span));
-    this.maxZoom = this.baseZoom * 1.3;
+    this.minZoom = Math.min(this.baseZoom, Math.max(0.3, (W * (1 - SLING_SCREEN_X)) / (levelWidth - SLING.x)));
+    this.maxZoom = this.baseZoom * 1.45;
+    // Fit slingshot (at SLING_SCREEN_X) … fort's right edge + margin horizontally, and the fort's top below the HUD.
+    const fitW = (W * (1 - SLING_SCREEN_X)) / (fortRight + 90 - SLING.x);
+    const fitH = (this.groundY - 80) / Math.max(fortTop + 40, SLING.forkHeight + 60);
+    this.fitZoom = Math.max(this.minZoom, Math.min(this.baseZoom, fitW, fitH));
+    this.preferredZoom = this.fitZoom;
     this.zoom = this.tzoom = this.baseZoom;
   }
 
   private leftLimitAt(zoom: number) {
-    return SLING.x - (this.W * 0.27) / zoom;
+    return SLING.x - (this.W * SLING_SCREEN_X) / zoom;
   }
 
   clampX(x: number, zoom = this.zoom) {
@@ -69,10 +83,10 @@ export class Camera {
 
   // ------------------------------------------------------------ targets
 
-  /** Frame the slingshot on the left third of the screen. */
+  /** Aiming view: slingshot near the left edge, at the player's preferred zoom (fits the fort by default). */
   targetSling(rate = 3.2) {
-    this.tzoom = this.baseZoom;
-    this.tx = this.clampX(SLING.x - (this.W * 0.27) / this.tzoom, this.tzoom);
+    this.tzoom = this.preferredZoom;
+    this.tx = this.clampX(SLING.x - (this.W * SLING_SCREEN_X) / this.tzoom, this.tzoom);
     this.ty = 0;
     this.rate = rate;
   }
@@ -86,8 +100,8 @@ export class Camera {
   }
 
   /** Frame a point of interest (e.g. the fort) at the current base zoom. */
-  targetLookAt(wx: number, rate = 2.5) {
-    this.tzoom = this.baseZoom;
+  targetLookAt(wx: number, rate = 2.5, zoom = this.preferredZoom) {
+    this.tzoom = zoom;
     this.tx = this.clampX(wx - this.W / 2 / this.tzoom, this.tzoom);
     this.ty = 0;
     this.rate = rate;
@@ -95,7 +109,7 @@ export class Camera {
 
   /** Keep a moving point ~40% across the screen and comfortably below the top edge. */
   targetFollow(wx: number, wy: number) {
-    this.tzoom = this.baseZoom;
+    this.tzoom = this.preferredZoom;
     this.tx = this.clampX(wx - (this.W * 0.4) / this.tzoom, this.tzoom);
     this.ty = this.clampY(Math.min(0, wy + (this.groundY - this.H * 0.28) / this.tzoom));
     this.rate = 5;
@@ -134,6 +148,7 @@ export class Camera {
   pinch(scale: number, focalX: number, focalY: number) {
     const z = Math.min(this.maxZoom, Math.max(this.minZoom, this.pinchStart.zoom * scale));
     this.zoom = z;
+    this.preferredZoom = z;
     this.x = this.clampX(this.pinchStart.wx - focalX / z, z);
     this.y = this.clampY(this.pinchStart.wy - (focalY - this.groundY) / z);
     this.syncTargetsToCurrent();

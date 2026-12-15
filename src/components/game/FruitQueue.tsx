@@ -1,6 +1,6 @@
 import { Canvas, Circle, Group } from '@shopify/react-native-skia';
 import { View } from 'react-native';
-import Animated, { ZoomIn, ZoomOut, LinearTransition } from 'react-native-reanimated';
+import Animated, { ZoomIn } from 'react-native-reanimated';
 import { Fruit } from '@/art/Fruit';
 import type { FruitModel } from '@/game/GameSession';
 
@@ -13,7 +13,7 @@ export function FruitQueue({ fruits }: { fruits: FruitModel[] }) {
         const next = i === 0;
         const size = next ? 58 : 42;
         return (
-          <Animated.View key={f.id} entering={ZoomIn.springify()} exiting={ZoomOut.duration(200)} layout={LinearTransition.springify()}>
+          <Animated.View key={f.id} entering={ZoomIn.duration(220)}>
             <Canvas style={{ width: size, height: size }}>
               {next && <Circle cx={size / 2} cy={size / 2} r={size / 2 - 2} color="rgba(255,210,63,0.55)" />}
               {next && <Circle cx={size / 2} cy={size / 2} r={size / 2 - 2} color="#FFD23F" style="stroke" strokeWidth={3} />}
