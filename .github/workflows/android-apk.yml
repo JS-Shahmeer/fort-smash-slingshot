@@ -51,6 +51,9 @@ jobs:
       - name: Typecheck
         run: npx tsc --noEmit
 
+      - name: Check the Android JS bundle builds (fails fast, before the long native build)
+        run: npx expo export --platform android --output-dir /tmp/js-bundle-check
+
       - name: Generate native Android project
         run: npx expo prebuild --platform android --no-install --clean
 
