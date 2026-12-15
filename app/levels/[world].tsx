@@ -1,6 +1,6 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { StyleSheet, useWindowDimensions, View } from 'react-native';
-import Animated, { ZoomIn } from 'react-native-reanimated';
+import Animated, { FadeIn } from 'react-native-reanimated';
 import { SingleStar } from '@/art/Icons';
 import { CreamPanel, LevelTile, OutlinedText, ScreenBackdrop, ScreenHeader } from '@/components';
 import { LEVELS_PER_WORLD, getWorld, levelId, type WorldId } from '@/game/levels/worlds';
@@ -33,16 +33,11 @@ export default function LevelSelect() {
         }
       />
       <View style={styles.body}>
-        <Animated.View entering={ZoomIn.springify().damping(12)}>
+        <Animated.View entering={FadeIn.duration(220)}>
           <CreamPanel style={{ paddingHorizontal: 0 }}>
             <View style={[styles.grid, { width: tile * 5 + 16 * 4 }]}>
               {indices.map((i) => (
-                <Animated.View
-                  key={i}
-                  entering={ZoomIn.delay(80 + i * 40)
-                    .springify()
-                    .damping(10)}
-                >
+                <Animated.View key={i} entering={FadeIn.delay(60 + i * 20).duration(200)}>
                   <LevelTile
                     number={i}
                     size={tile}

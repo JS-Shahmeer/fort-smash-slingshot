@@ -13,7 +13,7 @@ export function ScreenHeader({ title, right, onBack }: { title: string; right?: 
   return (
     <View style={[styles.bar, { paddingLeft: Math.max(insets.left, 16), paddingRight: Math.max(insets.right, 16) }]}>
       <WoodButton round size="sm" variant="wood" icon={<Icon name="back" size={22} />} accessibilityLabel="Back" onPress={onBack ?? (() => router.back())} />
-      <Animated.View entering={FadeInDown.springify().damping(12)} style={styles.plank}>
+      <Animated.View entering={FadeInDown.duration(220)} style={styles.plank}>
         <View style={styles.grain} />
         <OutlinedText style={[type.h1, { fontSize: 30 }]} stroke={3}>
           {title}
