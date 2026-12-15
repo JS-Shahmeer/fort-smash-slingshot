@@ -3,6 +3,7 @@ import type { SharedValue } from 'react-native-reanimated';
 import type { Material } from '@/art/Block';
 import type { FruitType } from '@/art/Fruit';
 import { playSfx } from '@/audio/AudioManager';
+import { reportError } from '@/diagnostics/crashReporter';
 import type { SoundName } from '@/audio/sounds';
 import { haptics } from '@/audio/haptics';
 import { Camera } from './camera/Camera';
@@ -215,7 +216,14 @@ export class GameSession {
       const now = Date.now();
       const dt = Math.min(50, now - this.lastFrame);
       this.lastFrame = now;
-      this.frame(dt);
+      try {
+        this.frame(dt);
+      } catch (e) {
+        // Report once and stop this attempt rather than closing the app.
+        reportError(e, `game loop (level ${this.level.id}, phase ${this.phase})`);
+        this.disposed = true;
+        return;
+      }
       this.raf = requestAnimationFrame(loop);
     };
     this.raf = requestAnimationFrame(loop);
