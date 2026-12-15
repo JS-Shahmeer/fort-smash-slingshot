@@ -1,6 +1,6 @@
 import { router } from 'expo-router';
 import { StyleSheet, useWindowDimensions, View } from 'react-native';
-import Animated, { FadeInRight, interpolate, useAnimatedScrollHandler, useAnimatedStyle, useSharedValue, type SharedValue } from 'react-native-reanimated';
+import Animated, { FadeIn, interpolate, useAnimatedScrollHandler, useAnimatedStyle, useSharedValue, type SharedValue } from 'react-native-reanimated';
 import { ScreenBackdrop, ScreenHeader, WorldCard } from '@/components';
 import { WORLDS } from '@/game/levels/worlds';
 import { isWorldUnlocked, useProgressStore, worldStars } from '@/store/progressStore';
@@ -35,11 +35,7 @@ export default function Worlds() {
       >
         {WORLDS.map((w, i) => (
           <CarouselItem key={w.id} index={i} x={x} interval={interval}>
-            <Animated.View
-              entering={FadeInRight.delay(120 + i * 110)
-                .springify()
-                .damping(13)}
-            >
+            <Animated.View entering={FadeIn.delay(60 + i * 60).duration(250)}>
               <WorldCard
                 world={w}
                 width={cardW}
@@ -60,11 +56,7 @@ function CarouselItem({ index, x, interval, children }: { index: number; x: Shar
   const style = useAnimatedStyle(() => {
     const d = (x.value - index * interval) / interval;
     return {
-      transform: [
-        { scale: interpolate(Math.abs(d), [0, 1], [1, 0.84], 'clamp') },
-        { rotate: `${interpolate(d, [-1, 0, 1], [4, 0, -4], 'clamp')}deg` },
-        { translateY: interpolate(Math.abs(d), [0, 1], [0, 14], 'clamp') },
-      ],
+      transform: [{ scale: interpolate(Math.abs(d), [0, 1], [1, 0.92], 'clamp') }, { translateY: interpolate(Math.abs(d), [0, 1], [0, 6], 'clamp') }],
       opacity: interpolate(Math.abs(d), [0, 1.5], [1, 0.7], 'clamp'),
     };
   });

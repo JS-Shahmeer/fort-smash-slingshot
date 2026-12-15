@@ -24,7 +24,7 @@ export function LevelTile({ number, stars, locked, current, size, accent, onPres
   const bob = useSharedValue(0);
   const shake = useSharedValue(0);
   useEffect(() => {
-    if (current) bob.set(withRepeat(withSequence(withTiming(-5, { duration: 500 }), withTiming(0, { duration: 500 })), -1));
+    if (current) bob.set(withRepeat(withSequence(withTiming(-2, { duration: 900 }), withTiming(0, { duration: 900 })), -1));
     else bob.set(0);
   }, [current, bob]);
 
