@@ -14,6 +14,8 @@ type Props = {
   time: SharedValue<number>;
   /** Camera x offset in px; layers move at different speeds for parallax. */
   cameraX?: SharedValue<number>;
+  /** Camera y offset in px (negative = looking up); scenery slides down accordingly. */
+  cameraY?: SharedValue<number>;
   /** Height of the ground strip from the bottom. */
   groundHeight?: number;
 };
@@ -22,13 +24,13 @@ type Props = {
  * Layered storybook background: sky, sun, distant hills/mountains/castle, mid trees,
  * drifting clouds, the ground and foreground bushes. Each layer has its own parallax factor.
  */
-export function Backdrop({ width: W, height: H, world, time, cameraX, groundHeight = H * 0.16 }: Props) {
+export function Backdrop({ width: W, height: H, world, time, cameraX, cameraY, groundHeight = H * 0.16 }: Props) {
   const groundY = H - groundHeight;
   const span = W * 2.2; // layers are wider than the screen so parallax never shows an edge
 
-  const far = useDerivedValue(() => [{ translateX: -((cameraX?.value ?? 0) * 0.15) }]);
-  const mid = useDerivedValue(() => [{ translateX: -((cameraX?.value ?? 0) * 0.35) }]);
-  const near = useDerivedValue(() => [{ translateX: -(cameraX?.value ?? 0) }]);
+  const far = useDerivedValue(() => [{ translateX: -((cameraX?.value ?? 0) * 0.15) }, { translateY: -((cameraY?.value ?? 0) * 0.3) }]);
+  const mid = useDerivedValue(() => [{ translateX: -((cameraX?.value ?? 0) * 0.35) }, { translateY: -((cameraY?.value ?? 0) * 0.6) }]);
+  const near = useDerivedValue(() => [{ translateX: -(cameraX?.value ?? 0) }, { translateY: -(cameraY?.value ?? 0) }]);
 
   const sunT = useDerivedValue(() => [{ rotate: time.value * 0.15 }]);
 
@@ -70,7 +72,7 @@ export function Backdrop({ width: W, height: H, world, time, cameraX, groundHeig
 
       {/* ground */}
       <Group transform={near}>
-        <Rect x={-W * 0.5} y={groundY + 10} width={span * 2} height={groundHeight}>
+        <Rect x={-W * 0.5} y={groundY + 10} width={span * 2} height={groundHeight + 2000}>
           <LinearGradient start={vec(0, groundY)} end={vec(0, H)} colors={world.id === 2 ? ['#D6ECFA', '#A9CBE6'] : [colors.dirt, colors.dirtDark]} />
         </Rect>
         <Path path={scenery.grassPath} color={world.ground}>
