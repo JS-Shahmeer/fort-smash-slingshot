@@ -1,5 +1,22 @@
-import { Canvas, Circle, Group, Line, Oval, Paint, Path, RoundedRect, Text, useFont, vec, type SkFont } from '@shopify/react-native-skia';
-import { useMemo } from 'react';
+import {
+  Canvas,
+  Circle,
+  createPicture,
+  Group,
+  Line,
+  Oval,
+  Paint,
+  PaintStyle,
+  Path,
+  Picture,
+  RoundedRect,
+  Skia,
+  Text,
+  useFont,
+  vec,
+  type SkFont,
+} from '@shopify/react-native-skia';
+import { memo, useMemo } from 'react';
 import { StyleSheet } from 'react-native';
 import { useDerivedValue, type SharedValue } from 'react-native-reanimated';
 import { Backdrop } from '@/art/Backdrop';
@@ -141,29 +158,37 @@ function SlingFront({ aim }: { aim: SharedValue<number[]> }) {
 // ------------------------------------------------------------------ trajectory
 
 function Trajectory({ points }: { points: SharedValue<number[]> }) {
-  return (
-    <Group>
-      {Array.from({ length: TRAJECTORY_DOTS }, (_, i) => (
-        <Dot key={i} i={i} points={points} />
-      ))}
-    </Group>
-  );
-}
-
-function Dot({ i, points }: { i: number; points: SharedValue<number[]> }) {
-  const cx = useDerivedValue(() => points.value[i * 2] || 0);
-  const cy = useDerivedValue(() => points.value[i * 2 + 1] || 0);
-  const r = useDerivedValue(() => (Number.isNaN(points.value[i * 2]) ? 0 : 5.5 - i * 0.13));
-  const rOut = useDerivedValue(() => (r.value > 0 ? r.value + 2 : 0));
-  return (
-    <Group>
-      <Circle cx={cx} cy={cy} r={rOut} color="rgba(61,35,20,0.45)" />
-      <Circle cx={cx} cy={cy} r={r} color="rgba(255,255,255,0.95)" />
-    </Group>
-  );
+  // One picture for all dots (cheaper than a component + derived values per dot).
+  const picture = useDerivedValue(() => {
+    const pts = points.value;
+    return createPicture((canvas) => {
+      const out = Skia.Paint();
+      out.setAntiAlias(true);
+      out.setColor(Skia.Color('rgba(61,35,20,0.45)'));
+      const dot = Skia.Paint();
+      dot.setAntiAlias(true);
+      dot.setColor(Skia.Color('rgba(255,255,255,0.95)'));
+      for (let i = 0; i < TRAJECTORY_DOTS; i++) {
+        const x = pts[i * 2];
+        const y = pts[i * 2 + 1];
+        if (x === undefined || Number.isNaN(x)) continue;
+        const r = 5.5 - i * 0.13;
+        canvas.drawCircle(x, y, r + 2, out);
+        canvas.drawCircle(x, y, r, dot);
+      }
+    });
+  });
+  return <Picture picture={picture} />;
 }
 
 // ------------------------------------------------------------------ entities
+
+// The session sends fresh model objects on every structural change; only re-render an entity
+// when something it draws actually changed.
+const sameBlock = (a: { b: BlockModel }, b: { b: BlockModel }) => a.b.id === b.b.id && a.b.damage === b.b.damage && a.b.slot === b.b.slot;
+const sameGoblin = (a: { g: GoblinModel; index: number }, b: { g: GoblinModel; index: number }) =>
+  a.g.id === b.g.id && a.g.hurt === b.g.hurt && a.g.slot === b.g.slot && a.index === b.index;
+const sameFruit = (a: { f: FruitModel }, b: { f: FruitModel }) => a.f.id === b.f.id && a.f.state === b.f.state && a.f.ability === b.f.ability;
 
 function useSlotTransform(poses: SharedValue<number[]>, slot: number) {
   return useDerivedValue(() => {
@@ -172,16 +197,16 @@ function useSlotTransform(poses: SharedValue<number[]>, slot: number) {
   });
 }
 
-function BlockView({ b, poses }: { b: BlockModel; poses: SharedValue<number[]> }) {
+const BlockView = memo(function BlockView({ b, poses }: { b: BlockModel; poses: SharedValue<number[]> }) {
   const transform = useSlotTransform(poses, b.slot);
   return (
     <Group transform={transform}>
       <Block material={b.m} w={b.w} h={b.h} damage={b.damage} />
     </Group>
   );
-}
+}, sameBlock);
 
-function GoblinView({ g, poses, t, index }: { g: GoblinModel; poses: SharedValue<number[]>; t: SharedValue<number>; index: number }) {
+const GoblinView = memo(function GoblinView({ g, poses, t, index }: { g: GoblinModel; poses: SharedValue<number[]>; t: SharedValue<number>; index: number }) {
   const transform = useSlotTransform(poses, g.slot);
   const blink = useBlink(t, 2.9 + index * 0.37, index * 1.3);
   const look = useDerivedValue(() => -0.7 + Math.sin(t.value * 0.9 + index) * 0.3);
@@ -197,9 +222,19 @@ function GoblinView({ g, poses, t, index }: { g: GoblinModel; poses: SharedValue
       </Group>
     </Group>
   );
-}
+}, sameGoblin);
 
-function FruitView({ f, poses, aim, t }: { f: FruitModel; poses: SharedValue<number[]>; aim: SharedValue<number[]>; t: SharedValue<number> }) {
+const FruitView = memo(function FruitView({
+  f,
+  poses,
+  aim,
+  t,
+}: {
+  f: FruitModel;
+  poses: SharedValue<number[]>;
+  aim: SharedValue<number[]>;
+  t: SharedValue<number>;
+}) {
   const r = f.mini ? MINI_GRAPE.radius / FRUIT_INFO.grape.radiusScale : FRUIT_PHYSICS[f.type].radius / FRUIT_INFO[f.type].radiusScale;
   const ready = f.state === 'flying' && f.ability === 'ready';
   const loaded = f.state === 'loaded';
@@ -246,7 +281,7 @@ function FruitView({ f, poses, aim, t }: { f: FruitModel; poses: SharedValue<num
       <Fruit type={f.type} r={r} eyeOpen={blink} lookX={lookX} lookY={lookY} face={!f.mini} mood={loaded ? 'determined' : 'happy'} />
     </Group>
   );
-}
+}, sameFruit);
 
 /** Pulsing ring around a flying fruit whose power is ready: the "tap now" cue. */
 function AbilityRing({ r, t }: { r: number; t: SharedValue<number> }) {
@@ -258,47 +293,49 @@ function AbilityRing({ r, t }: { r: number; t: SharedValue<number> }) {
 // ------------------------------------------------------------------ particles
 
 function ParticleLayer({ particles }: { particles: SharedValue<number[]> }) {
-  const slots = useMemo(() => Array.from({ length: PARTICLE_POOL }, (_, i) => i), []);
-  return (
-    <Group>
-      {slots.map((i) => (
-        <ParticleSlot key={i} i={i} particles={particles} />
-      ))}
-    </Group>
-  );
-}
-
-function ParticleSlot({ i, particles }: { i: number; particles: SharedValue<number[]> }) {
-  const o = i * PARTICLE_STRIDE;
-  const transform = useDerivedValue(() => [
-    { translateX: particles.value[o] || 0 },
-    { translateY: particles.value[o + 1] || 0 },
-    { rotate: particles.value[o + 2] || 0 },
-  ]);
-  const size = useDerivedValue(() => particles.value[o + 3] || 0);
-  const shape = useDerivedValue(() => particles.value[o + 6] || 0);
-  // Rect (0): plank splinter. Circle (1): dust/juice. Star (2): sparkle diamond. Shard (3): ice sliver.
-  const w = useDerivedValue(() => (shape.value === 0 ? size.value : shape.value === 3 ? size.value * 0.45 : shape.value === 2 ? 0 : size.value));
-  const h = useDerivedValue(() => (shape.value === 0 ? size.value * 0.4 : shape.value === 3 ? size.value : shape.value === 2 ? 0 : size.value));
-  const x = useDerivedValue(() => -w.value / 2);
-  const y = useDerivedValue(() => -h.value / 2);
-  const r = useDerivedValue(() => (shape.value === 1 ? size.value / 2 : shape.value === 2 ? size.value * 0.18 : 1.5));
-  const color = useDerivedValue(() => PARTICLE_COLORS[particles.value[o + 5] | 0] ?? '#FFFFFF');
-  const opacity = useDerivedValue(() => particles.value[o + 4] || 0);
-  // Hide the unused shape by scaling it to zero (cheaper and more reliable than opacity 0).
-  const starScale = useDerivedValue(() => [{ scale: shape.value === 2 ? size.value / 10 : 0 }]);
-  return (
-    <Group transform={transform} opacity={opacity}>
-      <RoundedRect x={x} y={y} width={w} height={h} r={r} color={color}>
-        <Paint style="stroke" strokeWidth={1.5} color="rgba(61,35,20,0.6)" />
-      </RoundedRect>
-      <Group transform={starScale}>
-        <Path path={PARTICLE_STAR} color={color}>
-          <Paint style="stroke" strokeWidth={1.4} color="rgba(61,35,20,0.7)" strokeJoin="round" />
-        </Path>
-      </Group>
-    </Group>
-  );
+  // All particles go into one SkPicture recorded on the UI thread: one node and one worklet per
+  // frame, instead of ~100 components with ~10 derived values each.
+  const picture = useDerivedValue(() => {
+    const p = particles.value;
+    return createPicture((canvas) => {
+      const fill = Skia.Paint();
+      fill.setAntiAlias(true);
+      const stroke = Skia.Paint();
+      stroke.setAntiAlias(true);
+      stroke.setStyle(PaintStyle.Stroke);
+      stroke.setStrokeWidth(1.5);
+      stroke.setColor(Skia.Color('rgba(61,35,20,0.6)'));
+      for (let i = 0; i < PARTICLE_POOL; i++) {
+        const o = i * PARTICLE_STRIDE;
+        const alpha = p[o + 4] || 0;
+        const size = p[o + 3] || 0;
+        if (alpha <= 0.01 || size <= 0) continue;
+        const shape = p[o + 6] || 0;
+        fill.setColor(Skia.Color(PARTICLE_COLORS[p[o + 5] | 0] ?? '#FFFFFF'));
+        fill.setAlphaf(alpha);
+        stroke.setAlphaf(alpha * 0.6);
+        canvas.save();
+        canvas.translate(p[o] || 0, p[o + 1] || 0);
+        canvas.rotate(((p[o + 2] || 0) * 180) / Math.PI, 0, 0);
+        if (shape === 1) {
+          canvas.drawCircle(0, 0, size / 2, fill);
+        } else if (shape === 2) {
+          const k = size / 10;
+          canvas.scale(k, k);
+          canvas.drawPath(PARTICLE_STAR, fill);
+        } else {
+          // 0: plank splinter, 3: ice sliver
+          const w = shape === 3 ? size * 0.45 : size;
+          const h = shape === 3 ? size : size * 0.4;
+          const rr = Skia.RRectXY(Skia.XYWHRect(-w / 2, -h / 2, w, h), 1.5, 1.5);
+          canvas.drawRRect(rr, fill);
+          canvas.drawRRect(rr, stroke);
+        }
+        canvas.restore();
+      }
+    });
+  });
+  return <Picture picture={picture} />;
 }
 
 // ------------------------------------------------------------------ floating score text
