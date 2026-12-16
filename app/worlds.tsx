@@ -1,4 +1,6 @@
 import { router } from 'expo-router';
+import { colors } from '@/theme';
+import { FocusGate } from '@/components/FocusGate';
 import { StyleSheet, useWindowDimensions, View } from 'react-native';
 import Animated, { FadeIn, interpolate, useAnimatedScrollHandler, useAnimatedStyle, useSharedValue, type SharedValue } from 'react-native-reanimated';
 import { ScreenBackdrop, ScreenHeader, WorldCard } from '@/components';
@@ -6,7 +8,7 @@ import { WORLDS } from '@/game/levels/worlds';
 import { isWorldUnlocked, useProgressStore, worldStars } from '@/store/progressStore';
 
 /** World Select: a snapping horizontal carousel of three illustrated world cards. */
-export default function Worlds() {
+function WorldsContent() {
   const { width, height } = useWindowDimensions();
   const levels = useProgressStore((s) => s.levels);
   const cardH = Math.min(height * 0.68, 330);
@@ -67,3 +69,11 @@ const styles = StyleSheet.create({
   root: { flex: 1 },
   scroller: { flex: 1 },
 });
+
+export default function Worlds() {
+  return (
+    <FocusGate color={colors.skyTop}>
+      <WorldsContent />
+    </FocusGate>
+  );
+}

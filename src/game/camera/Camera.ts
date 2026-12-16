@@ -174,12 +174,24 @@ export class Camera {
   shakeX = 0;
   shakeY = 0;
 
+  private punchAmt = 0;
+  /** Extra zoom factor from a "punch" (1 = none). Applied on output only, like the shake. */
+  punchZoom = 1;
+
+  /** Quick zoom-in kick that eases back out, e.g. 0.12 for the final goblin. */
+  punch(amount: number) {
+    this.punchAmt = Math.max(this.punchAmt, amount);
+  }
+
   /** Kick the camera; `px` is the starting amplitude in screen pixels. */
   shake(px: number) {
     this.shakeAmt = Math.max(this.shakeAmt, px);
   }
 
   update(dtMs: number) {
+    this.punchAmt *= Math.exp(-dtMs / 260);
+    if (this.punchAmt < 0.002) this.punchAmt = 0;
+    this.punchZoom = 1 + this.punchAmt;
     this.shakeAmt *= Math.exp(-dtMs / 90);
     if (this.shakeAmt < 0.3) this.shakeAmt = 0;
     this.shakeX = ((Math.random() * 2 - 1) * this.shakeAmt) / this.zoom;

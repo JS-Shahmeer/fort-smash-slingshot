@@ -612,6 +612,14 @@ export class GameSession {
     haptics.medium();
     this.addScore(SCORE.goblin);
     this.float(x, y - g.r - 10, `+${SCORE.goblin}`, '#B8F07A', true);
+    if (this.goblins.every((o) => !o.alive)) {
+      // Last goblin: zoom punch, a heavy thump and a burst of stars.
+      this.camera.punch(0.14);
+      this.camera.shake(8);
+      haptics.heavy();
+      this.particles.burst(x, y, 14, { colors: COLOR_SETS.star, shape: Shape.Star, speed: 9, size: [12, 20], life: 1100, gravity: 0.06, up: 2 });
+      playSfx('starChime', 0.8);
+    } else this.camera.punch(0.04);
     this.emitModel();
   }
 
@@ -788,7 +796,11 @@ export class GameSession {
     this.out.poses.set(poses);
 
     const cam = this.camera;
-    this.out.camera.set([cam.x + cam.shakeX, cam.y + cam.shakeY, cam.zoom]);
+    // Punch zooms around the screen centre: shift x/y so the middle of the view stays put.
+    const z = cam.zoom * cam.punchZoom;
+    const cx = cam.x + cam.W / 2 / cam.zoom - cam.W / 2 / z;
+    const cy = cam.y + (cam.H / 2 - cam.groundY) / cam.zoom - (cam.H / 2 - cam.groundY) / z;
+    this.out.camera.set([cx + cam.shakeX, cy + cam.shakeY, z]);
 
     const dx = this.pouch.x - SLING.x;
     const dy = this.pouch.y + SLING.restY;
