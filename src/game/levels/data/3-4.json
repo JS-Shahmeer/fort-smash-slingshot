@@ -1,0 +1,51 @@
+{
+  "id": "3-4",
+  "name": "Moat Wall",
+  "width": 2300,
+  "fruits": ["banana", "pineapple", "cherry"],
+  "hint": "A high wall guards them. Boomerang behind it!",
+  "blocks": [
+    {
+      "m": "stone",
+      "x": 1000,
+      "y": 120.0,
+      "w": 60,
+      "h": 240
+    },
+    {
+      "m": "wood",
+      "x": 1140.0,
+      "y": 40.0,
+      "w": 20,
+      "h": 80
+    },
+    {
+      "m": "wood",
+      "x": 1260.0,
+      "y": 40.0,
+      "w": 20,
+      "h": 80
+    },
+    {
+      "m": "wood",
+      "x": 1200,
+      "y": 91.0,
+      "w": 140,
+      "h": 20
+    }
+  ],
+  "goblins": [
+    {
+      "x": 1200,
+      "y": 22,
+      "size": "medium",
+      "hat": "helmet"
+    },
+    {
+      "x": 1200,
+      "y": 118,
+      "size": "small"
+    }
+  ],
+  "stars": [10000, 16000, 22000]
+}

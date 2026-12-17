@@ -42,5 +42,5 @@ recreates the placeholders.
 
 1. ✅ Project setup, theme, menus, progress saving, APK pipeline
 2. ⏳ Slingshot, physics, camera, damage, goblins, win/lose, scoring
-3. ✅ Fruit abilities (tap mid-flight) and 13 levels (1-1 to 1-10, 2-1 to 2-3)
+3. ✅ Fruit abilities (tap mid-flight) and all 30 levels
 4. ⏳ Polish: particles, transitions, sounds, haptics

@@ -1,0 +1,44 @@
+{
+  "id": "3-1",
+  "name": "Castle Gate",
+  "width": 2000,
+  "fruits": ["watermelon", "cherry", "cherry"],
+  "hint": "Stone is tough. The Watermelon Tank hits hardest!",
+  "blocks": [
+    {
+      "m": "stone",
+      "x": 1100,
+      "y": 70.0,
+      "w": 40,
+      "h": 140
+    },
+    {
+      "m": "stone",
+      "x": 1300,
+      "y": 70.0,
+      "w": 40,
+      "h": 140
+    },
+    {
+      "m": "stone",
+      "x": 1200,
+      "y": 153.0,
+      "w": 260,
+      "h": 24
+    }
+  ],
+  "goblins": [
+    {
+      "x": 1200,
+      "y": 22,
+      "size": "medium",
+      "hat": "helmet"
+    },
+    {
+      "x": 1200,
+      "y": 182,
+      "size": "small"
+    }
+  ],
+  "stars": [10000, 17000, 22000]
+}
