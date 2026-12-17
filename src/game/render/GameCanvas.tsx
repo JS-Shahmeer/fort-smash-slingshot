@@ -1,21 +1,4 @@
-import {
-  Canvas,
-  Circle,
-  createPicture,
-  Group,
-  Line,
-  Oval,
-  Paint,
-  PaintStyle,
-  Path,
-  Picture,
-  RoundedRect,
-  Skia,
-  Text,
-  useFont,
-  vec,
-  type SkFont,
-} from '@shopify/react-native-skia';
+import { Canvas, Circle, Group, Line, Oval, Paint, Path, RoundedRect, Text, useFont, vec, type SkFont } from '@shopify/react-native-skia';
 import { memo, useMemo } from 'react';
 import { StyleSheet } from 'react-native';
 import { useDerivedValue, type SharedValue } from 'react-native-reanimated';
@@ -50,6 +33,7 @@ type Props = {
 };
 
 const BAND = '#5B2E1A';
+// Star drawn at 10× and scaled by 0.1 inside a unit-size particle (size comes from the slot's scale).
 const PARTICLE_STAR = starPath(0, 0, 6, 2.8);
 const BAND_DARK = '#3A1C10';
 
@@ -158,27 +142,30 @@ function SlingFront({ aim }: { aim: SharedValue<number[]> }) {
 // ------------------------------------------------------------------ trajectory
 
 function Trajectory({ points }: { points: SharedValue<number[]> }) {
-  // One picture for all dots (cheaper than a component + derived values per dot).
-  const picture = useDerivedValue(() => {
-    const pts = points.value;
-    return createPicture((canvas) => {
-      const out = Skia.Paint();
-      out.setAntiAlias(true);
-      out.setColor(Skia.Color('rgba(61,35,20,0.45)'));
-      const dot = Skia.Paint();
-      dot.setAntiAlias(true);
-      dot.setColor(Skia.Color('rgba(255,255,255,0.95)'));
-      for (let i = 0; i < TRAJECTORY_DOTS; i++) {
-        const x = pts[i * 2];
-        const y = pts[i * 2 + 1];
-        if (x === undefined || Number.isNaN(x)) continue;
-        const r = 5.5 - i * 0.13;
-        canvas.drawCircle(x, y, r + 2, out);
-        canvas.drawCircle(x, y, r, dot);
-      }
-    });
+  return (
+    <Group>
+      {Array.from({ length: TRAJECTORY_DOTS }, (_, i) => (
+        <Dot key={i} i={i} points={points} />
+      ))}
+    </Group>
+  );
+}
+
+function Dot({ i, points }: { i: number; points: SharedValue<number[]> }) {
+  const r = 5.5 - i * 0.13;
+  // One transform per dot: unit circles moved into place, scaled to 0 when unused.
+  const transform = useDerivedValue(() => {
+    const x = points.value[i * 2];
+    const y = points.value[i * 2 + 1];
+    const on = x !== undefined && !Number.isNaN(x);
+    return [{ translateX: on ? x : 0 }, { translateY: on ? y : 0 }, { scale: on ? 1 : 0 }];
   });
-  return <Picture picture={picture} />;
+  return (
+    <Group transform={transform}>
+      <Circle cx={0} cy={0} r={r + 2} color="rgba(61,35,20,0.45)" />
+      <Circle cx={0} cy={0} r={r} color="rgba(255,255,255,0.95)" />
+    </Group>
+  );
 }
 
 // ------------------------------------------------------------------ entities
@@ -293,49 +280,43 @@ function AbilityRing({ r, t }: { r: number; t: SharedValue<number> }) {
 // ------------------------------------------------------------------ particles
 
 function ParticleLayer({ particles }: { particles: SharedValue<number[]> }) {
-  // All particles go into one SkPicture recorded on the UI thread: one node and one worklet per
-  // frame, instead of ~100 components with ~10 derived values each.
-  const picture = useDerivedValue(() => {
+  const slots = useMemo(() => Array.from({ length: PARTICLE_POOL }, (_, i) => i), []);
+  return (
+    <Group>
+      {slots.map((i) => (
+        <ParticleSlot key={i} i={i} particles={particles} />
+      ))}
+    </Group>
+  );
+}
+
+function ParticleSlot({ i, particles }: { i: number; particles: SharedValue<number[]> }) {
+  const o = i * PARTICLE_STRIDE;
+  // One transform does position, rotation and size; hidden slots get scale 0.
+  const transform = useDerivedValue(() => {
     const p = particles.value;
-    return createPicture((canvas) => {
-      const fill = Skia.Paint();
-      fill.setAntiAlias(true);
-      const stroke = Skia.Paint();
-      stroke.setAntiAlias(true);
-      stroke.setStyle(PaintStyle.Stroke);
-      stroke.setStrokeWidth(1.5);
-      stroke.setColor(Skia.Color('rgba(61,35,20,0.6)'));
-      for (let i = 0; i < PARTICLE_POOL; i++) {
-        const o = i * PARTICLE_STRIDE;
-        const alpha = p[o + 4] || 0;
-        const size = p[o + 3] || 0;
-        if (alpha <= 0.01 || size <= 0) continue;
-        const shape = p[o + 6] || 0;
-        fill.setColor(Skia.Color(PARTICLE_COLORS[p[o + 5] | 0] ?? '#FFFFFF'));
-        fill.setAlphaf(alpha);
-        stroke.setAlphaf(alpha * 0.6);
-        canvas.save();
-        canvas.translate(p[o] || 0, p[o + 1] || 0);
-        canvas.rotate(((p[o + 2] || 0) * 180) / Math.PI, 0, 0);
-        if (shape === 1) {
-          canvas.drawCircle(0, 0, size / 2, fill);
-        } else if (shape === 2) {
-          const k = size / 10;
-          canvas.scale(k, k);
-          canvas.drawPath(PARTICLE_STAR, fill);
-        } else {
-          // 0: plank splinter, 3: ice sliver
-          const w = shape === 3 ? size * 0.45 : size;
-          const h = shape === 3 ? size : size * 0.4;
-          const rr = Skia.RRectXY(Skia.XYWHRect(-w / 2, -h / 2, w, h), 1.5, 1.5);
-          canvas.drawRRect(rr, fill);
-          canvas.drawRRect(rr, stroke);
-        }
-        canvas.restore();
-      }
-    });
+    const alive = (p[o + 4] || 0) > 0.01;
+    return [{ translateX: p[o] || 0 }, { translateY: p[o + 1] || 0 }, { rotate: p[o + 2] || 0 }, { scale: alive ? p[o + 3] || 0 : 0 }];
   });
-  return <Picture picture={picture} />;
+  // Shape: 0 splinter (1×0.4), 1 dust/juice (circle), 2 sparkle (star), 3 ice sliver (0.45×1).
+  const rectScale = useDerivedValue(() => {
+    const sh = particles.value[o + 6] || 0;
+    return sh === 0 ? [{ scaleX: 1 }, { scaleY: 0.4 }] : sh === 3 ? [{ scaleX: 0.45 }, { scaleY: 1 }] : sh === 1 ? [{ scale: 1 }] : [{ scale: 0 }];
+  });
+  const starScale = useDerivedValue(() => [{ scale: (particles.value[o + 6] || 0) === 2 ? 0.1 : 0 }]);
+  const color = useDerivedValue(() => PARTICLE_COLORS[particles.value[o + 5] | 0] ?? '#FFFFFF');
+  const opacity = useDerivedValue(() => particles.value[o + 4] || 0);
+  const radius = useDerivedValue(() => ((particles.value[o + 6] || 0) === 1 ? 0.5 : 0.12));
+  return (
+    <Group transform={transform} opacity={opacity}>
+      <Group transform={rectScale}>
+        <RoundedRect x={-0.5} y={-0.5} width={1} height={1} r={radius} color={color} />
+      </Group>
+      <Group transform={starScale}>
+        <Path path={PARTICLE_STAR} color={color} />
+      </Group>
+    </Group>
+  );
 }
 
 // ------------------------------------------------------------------ floating score text

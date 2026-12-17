@@ -19,6 +19,7 @@ export function CrashPanel() {
             {crash.message}
             {'\n'}
             {crash.where} · {crash.at}
+            {crash.later ? ` · +${crash.later} later error(s)` : ''}
             {'\n\n'}
             {crash.stack}
           </Text>

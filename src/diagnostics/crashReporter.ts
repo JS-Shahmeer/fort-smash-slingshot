@@ -7,7 +7,7 @@ import { create } from 'zustand';
  * The last error is also saved, so if the app does still close it is shown on the next launch.
  * If the app closes and nothing is shown next time, the crash happened in native code.
  */
-export type CrashInfo = { message: string; stack: string; where: string; at: string; fromLastLaunch?: boolean };
+export type CrashInfo = { message: string; stack: string; where: string; at: string; fromLastLaunch?: boolean; later?: number };
 
 const KEY = 'fortsmash:lastCrash';
 
@@ -33,6 +33,12 @@ const info = (e: unknown, where: string): CrashInfo => {
 export function reportError(e: unknown, where: string) {
   const c = info(e, where);
   console.error('[FortSmash]', where, c.message, c.stack);
+  // Keep the FIRST error: later ones are usually knock-on effects of it.
+  const first = useCrashStore.getState().crash;
+  if (first && !first.fromLastLaunch) {
+    useCrashStore.setState({ crash: { ...first, later: (first.later ?? 0) + 1 } });
+    return;
+  }
   useCrashStore.setState({ crash: c });
   AsyncStorage.setItem(KEY, JSON.stringify(c)).catch(() => {});
 }
