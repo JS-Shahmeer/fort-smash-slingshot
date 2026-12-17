@@ -170,6 +170,15 @@ function Dot({ i, points }: { i: number; points: SharedValue<number[]> }) {
 
 // ------------------------------------------------------------------ entities
 
+/**
+ * Pose arrays reach the UI thread asynchronously, so a newly mounted entity can draw once before
+ * its slot has data. Skia on Android throws on an undefined transform value; read through this.
+ */
+function num(v: number | undefined) {
+  'worklet';
+  return typeof v === 'number' && v === v ? v : 0;
+}
+
 // The session sends fresh model objects on every structural change; only re-render an entity
 // when something it draws actually changed.
 const sameBlock = (a: { b: BlockModel }, b: { b: BlockModel }) => a.b.id === b.b.id && a.b.damage === b.b.damage && a.b.slot === b.b.slot;
@@ -180,7 +189,8 @@ const sameFruit = (a: { f: FruitModel }, b: { f: FruitModel }) => a.f.id === b.f
 function useSlotTransform(poses: SharedValue<number[]>, slot: number) {
   return useDerivedValue(() => {
     const o = slot * POSE_STRIDE;
-    return [{ translateX: poses.value[o] }, { translateY: poses.value[o + 1] }, { rotate: poses.value[o + 2] }];
+    const p = poses.value;
+    return [{ translateX: num(p[o]) }, { translateY: num(p[o + 1]) }, { rotate: num(p[o + 2]) }];
   });
 }
 
@@ -230,11 +240,11 @@ const FruitView = memo(function FruitView({
   const transform = useDerivedValue(() => {
     const o = f.slot * POSE_STRIDE;
     const p = poses.value;
-    const x = p[o];
-    const y = p[o + 1];
-    const vx = p[o + 3];
-    const vy = p[o + 4];
-    const s = p[o + 5];
+    const x = num(p[o]);
+    const y = num(p[o + 1]);
+    const vx = num(p[o + 3]);
+    const vy = num(p[o + 4]);
+    const s = num(p[o + 5]);
     const speed = Math.hypot(vx, vy);
     const dir = speed > 0.5 ? Math.atan2(vy, vx) : 0;
     // stretch along the motion while fast, squash on impact (s > 0), launch stretch (s < 0)
@@ -246,20 +256,20 @@ const FruitView = memo(function FruitView({
       const k = aim.value[2] ? aim.value[3] : 0;
       return [{ translateX: x }, { translateY: y }, { scaleX: 1 + k * 0.06 }, { scaleY: 1 - k * 0.06 }];
     }
-    return [{ translateX: x }, { translateY: y }, { rotate: dir }, { scaleX: sx }, { scaleY: sy }, { rotate: -dir }, { rotate: p[o + 2] * 0.6 }];
+    return [{ translateX: x }, { translateY: y }, { rotate: dir }, { scaleX: sx }, { scaleY: sy }, { rotate: -dir }, { rotate: num(p[o + 2]) * 0.6 }];
   });
 
   const lookX = useDerivedValue(() => {
     if (loaded) return aim.value[4];
     const o = f.slot * POSE_STRIDE;
-    const sp = Math.hypot(poses.value[o + 3], poses.value[o + 4]);
-    return sp > 0.5 ? poses.value[o + 3] / sp : 0;
+    const sp = Math.hypot(num(poses.value[o + 3]), num(poses.value[o + 4]));
+    return sp > 0.5 ? num(poses.value[o + 3]) / sp : 0;
   });
   const lookY = useDerivedValue(() => {
     if (loaded) return aim.value[5];
     const o = f.slot * POSE_STRIDE;
-    const sp = Math.hypot(poses.value[o + 3], poses.value[o + 4]);
-    return sp > 0.5 ? poses.value[o + 4] / sp : 0;
+    const sp = Math.hypot(num(poses.value[o + 3]), num(poses.value[o + 4]));
+    return sp > 0.5 ? num(poses.value[o + 4]) / sp : 0;
   });
 
   return (
