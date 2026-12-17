@@ -1,5 +1,5 @@
 import { Canvas, Circle, Group, Line, Oval, Paint, Path, RoundedRect, Text, useFont, vec, type SkFont } from '@shopify/react-native-skia';
-import { useMemo } from 'react';
+import { memo, useMemo } from 'react';
 import { StyleSheet } from 'react-native';
 import { useDerivedValue, type SharedValue } from 'react-native-reanimated';
 import { Backdrop } from '@/art/Backdrop';
@@ -33,6 +33,7 @@ type Props = {
 };
 
 const BAND = '#5B2E1A';
+// Star drawn at 10× and scaled by 0.1 inside a unit-size particle (size comes from the slot's scale).
 const PARTICLE_STAR = starPath(0, 0, 6, 2.8);
 const BAND_DARK = '#3A1C10';
 
@@ -151,37 +152,58 @@ function Trajectory({ points }: { points: SharedValue<number[]> }) {
 }
 
 function Dot({ i, points }: { i: number; points: SharedValue<number[]> }) {
-  const cx = useDerivedValue(() => points.value[i * 2] || 0);
-  const cy = useDerivedValue(() => points.value[i * 2 + 1] || 0);
-  const r = useDerivedValue(() => (Number.isNaN(points.value[i * 2]) ? 0 : 5.5 - i * 0.13));
-  const rOut = useDerivedValue(() => (r.value > 0 ? r.value + 2 : 0));
+  const r = 5.5 - i * 0.13;
+  // One transform per dot: unit circles moved into place, scaled to 0 when unused.
+  const transform = useDerivedValue(() => {
+    const x = points.value[i * 2];
+    const y = points.value[i * 2 + 1];
+    const on = x !== undefined && !Number.isNaN(x);
+    return [{ translateX: on ? x : 0 }, { translateY: on ? y : 0 }, { scale: on ? 1 : 0 }];
+  });
   return (
-    <Group>
-      <Circle cx={cx} cy={cy} r={rOut} color="rgba(61,35,20,0.45)" />
-      <Circle cx={cx} cy={cy} r={r} color="rgba(255,255,255,0.95)" />
+    <Group transform={transform}>
+      <Circle cx={0} cy={0} r={r + 2} color="rgba(61,35,20,0.45)" />
+      <Circle cx={0} cy={0} r={r} color="rgba(255,255,255,0.95)" />
     </Group>
   );
 }
 
 // ------------------------------------------------------------------ entities
 
+/**
+ * Pose arrays reach the UI thread asynchronously, so a newly mounted entity can draw once before
+ * its slot has data. Skia on Android throws on an undefined transform value; read through this.
+ */
+function num(v: number | undefined) {
+  'worklet';
+  return typeof v === 'number' && v === v ? v : 0;
+}
+
+// The session sends fresh model objects on every structural change; only re-render an entity
+// when something it draws actually changed.
+const sameBlock = (a: { b: BlockModel }, b: { b: BlockModel }) => a.b.id === b.b.id && a.b.damage === b.b.damage && a.b.slot === b.b.slot;
+const sameGoblin = (a: { g: GoblinModel; index: number }, b: { g: GoblinModel; index: number }) =>
+  a.g.id === b.g.id && a.g.hurt === b.g.hurt && a.g.slot === b.g.slot && a.index === b.index;
+const sameFruit = (a: { f: FruitModel }, b: { f: FruitModel }) => a.f.id === b.f.id && a.f.state === b.f.state && a.f.ability === b.f.ability;
+
 function useSlotTransform(poses: SharedValue<number[]>, slot: number) {
   return useDerivedValue(() => {
     const o = slot * POSE_STRIDE;
-    return [{ translateX: poses.value[o] }, { translateY: poses.value[o + 1] }, { rotate: poses.value[o + 2] }];
+    const p = poses.value;
+    return [{ translateX: num(p[o]) }, { translateY: num(p[o + 1]) }, { rotate: num(p[o + 2]) }];
   });
 }
 
-function BlockView({ b, poses }: { b: BlockModel; poses: SharedValue<number[]> }) {
+const BlockView = memo(function BlockView({ b, poses }: { b: BlockModel; poses: SharedValue<number[]> }) {
   const transform = useSlotTransform(poses, b.slot);
   return (
     <Group transform={transform}>
       <Block material={b.m} w={b.w} h={b.h} damage={b.damage} />
     </Group>
   );
-}
+}, sameBlock);
 
-function GoblinView({ g, poses, t, index }: { g: GoblinModel; poses: SharedValue<number[]>; t: SharedValue<number>; index: number }) {
+const GoblinView = memo(function GoblinView({ g, poses, t, index }: { g: GoblinModel; poses: SharedValue<number[]>; t: SharedValue<number>; index: number }) {
   const transform = useSlotTransform(poses, g.slot);
   const blink = useBlink(t, 2.9 + index * 0.37, index * 1.3);
   const look = useDerivedValue(() => -0.7 + Math.sin(t.value * 0.9 + index) * 0.3);
@@ -197,9 +219,19 @@ function GoblinView({ g, poses, t, index }: { g: GoblinModel; poses: SharedValue
       </Group>
     </Group>
   );
-}
+}, sameGoblin);
 
-function FruitView({ f, poses, aim, t }: { f: FruitModel; poses: SharedValue<number[]>; aim: SharedValue<number[]>; t: SharedValue<number> }) {
+const FruitView = memo(function FruitView({
+  f,
+  poses,
+  aim,
+  t,
+}: {
+  f: FruitModel;
+  poses: SharedValue<number[]>;
+  aim: SharedValue<number[]>;
+  t: SharedValue<number>;
+}) {
   const r = f.mini ? MINI_GRAPE.radius / FRUIT_INFO.grape.radiusScale : FRUIT_PHYSICS[f.type].radius / FRUIT_INFO[f.type].radiusScale;
   const ready = f.state === 'flying' && f.ability === 'ready';
   const loaded = f.state === 'loaded';
@@ -208,11 +240,11 @@ function FruitView({ f, poses, aim, t }: { f: FruitModel; poses: SharedValue<num
   const transform = useDerivedValue(() => {
     const o = f.slot * POSE_STRIDE;
     const p = poses.value;
-    const x = p[o];
-    const y = p[o + 1];
-    const vx = p[o + 3];
-    const vy = p[o + 4];
-    const s = p[o + 5];
+    const x = num(p[o]);
+    const y = num(p[o + 1]);
+    const vx = num(p[o + 3]);
+    const vy = num(p[o + 4]);
+    const s = num(p[o + 5]);
     const speed = Math.hypot(vx, vy);
     const dir = speed > 0.5 ? Math.atan2(vy, vx) : 0;
     // stretch along the motion while fast, squash on impact (s > 0), launch stretch (s < 0)
@@ -224,20 +256,20 @@ function FruitView({ f, poses, aim, t }: { f: FruitModel; poses: SharedValue<num
       const k = aim.value[2] ? aim.value[3] : 0;
       return [{ translateX: x }, { translateY: y }, { scaleX: 1 + k * 0.06 }, { scaleY: 1 - k * 0.06 }];
     }
-    return [{ translateX: x }, { translateY: y }, { rotate: dir }, { scaleX: sx }, { scaleY: sy }, { rotate: -dir }, { rotate: p[o + 2] * 0.6 }];
+    return [{ translateX: x }, { translateY: y }, { rotate: dir }, { scaleX: sx }, { scaleY: sy }, { rotate: -dir }, { rotate: num(p[o + 2]) * 0.6 }];
   });
 
   const lookX = useDerivedValue(() => {
     if (loaded) return aim.value[4];
     const o = f.slot * POSE_STRIDE;
-    const sp = Math.hypot(poses.value[o + 3], poses.value[o + 4]);
-    return sp > 0.5 ? poses.value[o + 3] / sp : 0;
+    const sp = Math.hypot(num(poses.value[o + 3]), num(poses.value[o + 4]));
+    return sp > 0.5 ? num(poses.value[o + 3]) / sp : 0;
   });
   const lookY = useDerivedValue(() => {
     if (loaded) return aim.value[5];
     const o = f.slot * POSE_STRIDE;
-    const sp = Math.hypot(poses.value[o + 3], poses.value[o + 4]);
-    return sp > 0.5 ? poses.value[o + 4] / sp : 0;
+    const sp = Math.hypot(num(poses.value[o + 3]), num(poses.value[o + 4]));
+    return sp > 0.5 ? num(poses.value[o + 4]) / sp : 0;
   });
 
   return (
@@ -246,7 +278,7 @@ function FruitView({ f, poses, aim, t }: { f: FruitModel; poses: SharedValue<num
       <Fruit type={f.type} r={r} eyeOpen={blink} lookX={lookX} lookY={lookY} face={!f.mini} mood={loaded ? 'determined' : 'happy'} />
     </Group>
   );
-}
+}, sameFruit);
 
 /** Pulsing ring around a flying fruit whose power is ready: the "tap now" cue. */
 function AbilityRing({ r, t }: { r: number; t: SharedValue<number> }) {
@@ -270,32 +302,28 @@ function ParticleLayer({ particles }: { particles: SharedValue<number[]> }) {
 
 function ParticleSlot({ i, particles }: { i: number; particles: SharedValue<number[]> }) {
   const o = i * PARTICLE_STRIDE;
-  const transform = useDerivedValue(() => [
-    { translateX: particles.value[o] || 0 },
-    { translateY: particles.value[o + 1] || 0 },
-    { rotate: particles.value[o + 2] || 0 },
-  ]);
-  const size = useDerivedValue(() => particles.value[o + 3] || 0);
-  const shape = useDerivedValue(() => particles.value[o + 6] || 0);
-  // Rect (0): plank splinter. Circle (1): dust/juice. Star (2): sparkle diamond. Shard (3): ice sliver.
-  const w = useDerivedValue(() => (shape.value === 0 ? size.value : shape.value === 3 ? size.value * 0.45 : shape.value === 2 ? 0 : size.value));
-  const h = useDerivedValue(() => (shape.value === 0 ? size.value * 0.4 : shape.value === 3 ? size.value : shape.value === 2 ? 0 : size.value));
-  const x = useDerivedValue(() => -w.value / 2);
-  const y = useDerivedValue(() => -h.value / 2);
-  const r = useDerivedValue(() => (shape.value === 1 ? size.value / 2 : shape.value === 2 ? size.value * 0.18 : 1.5));
+  // One transform does position, rotation and size; hidden slots get scale 0.
+  const transform = useDerivedValue(() => {
+    const p = particles.value;
+    const alive = (p[o + 4] || 0) > 0.01;
+    return [{ translateX: p[o] || 0 }, { translateY: p[o + 1] || 0 }, { rotate: p[o + 2] || 0 }, { scale: alive ? p[o + 3] || 0 : 0 }];
+  });
+  // Shape: 0 splinter (1×0.4), 1 dust/juice (circle), 2 sparkle (star), 3 ice sliver (0.45×1).
+  const rectScale = useDerivedValue(() => {
+    const sh = particles.value[o + 6] || 0;
+    return sh === 0 ? [{ scaleX: 1 }, { scaleY: 0.4 }] : sh === 3 ? [{ scaleX: 0.45 }, { scaleY: 1 }] : sh === 1 ? [{ scale: 1 }] : [{ scale: 0 }];
+  });
+  const starScale = useDerivedValue(() => [{ scale: (particles.value[o + 6] || 0) === 2 ? 0.1 : 0 }]);
   const color = useDerivedValue(() => PARTICLE_COLORS[particles.value[o + 5] | 0] ?? '#FFFFFF');
   const opacity = useDerivedValue(() => particles.value[o + 4] || 0);
-  // Hide the unused shape by scaling it to zero (cheaper and more reliable than opacity 0).
-  const starScale = useDerivedValue(() => [{ scale: shape.value === 2 ? size.value / 10 : 0 }]);
+  const radius = useDerivedValue(() => ((particles.value[o + 6] || 0) === 1 ? 0.5 : 0.12));
   return (
     <Group transform={transform} opacity={opacity}>
-      <RoundedRect x={x} y={y} width={w} height={h} r={r} color={color}>
-        <Paint style="stroke" strokeWidth={1.5} color="rgba(61,35,20,0.6)" />
-      </RoundedRect>
+      <Group transform={rectScale}>
+        <RoundedRect x={-0.5} y={-0.5} width={1} height={1} r={radius} color={color} />
+      </Group>
       <Group transform={starScale}>
-        <Path path={PARTICLE_STAR} color={color}>
-          <Paint style="stroke" strokeWidth={1.4} color="rgba(61,35,20,0.7)" strokeJoin="round" />
-        </Path>
+        <Path path={PARTICLE_STAR} color={color} />
       </Group>
     </Group>
   );

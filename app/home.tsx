@@ -1,5 +1,7 @@
 import { router } from 'expo-router';
 import { useEffect } from 'react';
+import { colors, type } from '@/theme';
+import { FocusGate } from '@/components/FocusGate';
 import { StyleSheet, View } from 'react-native';
 import Animated, { useAnimatedStyle, useSharedValue, withDelay, withRepeat, withSequence, withTiming, ZoomIn } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -7,9 +9,8 @@ import { Icon, SingleStar } from '@/art/Icons';
 import { HomeScene } from '@/components/HomeScene';
 import { Logo, OutlinedText, WoodButton } from '@/components';
 import { totalStars, useProgressStore } from '@/store/progressStore';
-import { type } from '@/theme';
 
-export default function Home() {
+function HomeContent() {
   const insets = useSafeAreaInsets();
   const levels = useProgressStore((s) => s.levels);
   const stars = totalStars(levels);
@@ -78,3 +79,11 @@ const styles = StyleSheet.create({
   },
   center: { flex: 1, alignItems: 'center', justifyContent: 'flex-start', paddingTop: '6%' },
 });
+
+export default function Home() {
+  return (
+    <FocusGate color={colors.skyTop}>
+      <HomeContent />
+    </FocusGate>
+  );
+}

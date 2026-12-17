@@ -22,9 +22,9 @@ export class PhysicsWorld {
   constructor(onImpact: ImpactHandler) {
     this.engine = Engine.create({
       enableSleeping: true,
-      positionIterations: 12,
-      velocityIterations: 10,
-      constraintIterations: 4,
+      positionIterations: 8,
+      velocityIterations: 6,
+      constraintIterations: 2,
     });
     this.engine.gravity.y = 1;
 

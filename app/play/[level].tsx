@@ -12,8 +12,15 @@ import { ABILITY_HINT } from '@/game/entities/fruits';
 import { getLevel, hasLevel, nextLevelId, type LevelData } from '@/game/levels';
 import { PARTICLE_POOL, PARTICLE_STRIDE } from '@/game/Particles';
 import { GameCanvas } from '@/game/render/GameCanvas';
+import { reportError } from '@/diagnostics/crashReporter';
 import { useProgressStore } from '@/store/progressStore';
 import { colors, type } from '@/theme';
+
+/** Expo Router shows this instead of crashing when the play screen fails to render. */
+export function ErrorBoundary({ error }: { error: Error; retry: () => Promise<void> }) {
+  useEffect(() => reportError(error, 'play screen render'), [error]);
+  return <View style={styles.root} />;
+}
 
 export default function PlayScreen() {
   const { level: id = '1-1' } = useLocalSearchParams<{ level: string }>();

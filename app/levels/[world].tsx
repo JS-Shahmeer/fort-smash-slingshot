@@ -1,4 +1,5 @@
 import { router, useLocalSearchParams } from 'expo-router';
+import { FocusGate } from '@/components/FocusGate';
 import { StyleSheet, useWindowDimensions, View } from 'react-native';
 import Animated, { FadeIn } from 'react-native-reanimated';
 import { SingleStar } from '@/art/Icons';
@@ -8,7 +9,7 @@ import { isLevelUnlocked, starsFor, useProgressStore, worldStars } from '@/store
 import { colors, type } from '@/theme';
 
 /** Level Select: a 5×2 grid of level tiles for one world. */
-export default function LevelSelect() {
+function LevelSelectContent() {
   const params = useLocalSearchParams<{ world: string }>();
   const world = getWorld(Number(params.world));
   const levels = useProgressStore((s) => s.levels);
@@ -63,3 +64,11 @@ const styles = StyleSheet.create({
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 16, rowGap: 14, justifyContent: 'center' },
   starPill: { flexDirection: 'row', alignItems: 'center', gap: 2, backgroundColor: 'rgba(61,35,20,0.45)', borderRadius: 22, paddingLeft: 6, paddingRight: 14 },
 });
+
+export default function LevelSelect() {
+  return (
+    <FocusGate color={colors.skyTop}>
+      <LevelSelectContent />
+    </FocusGate>
+  );
+}

@@ -1,6 +1,6 @@
 /** Physics + gameplay tuning in one place. Velocities are in units per 1/60 s step. */
 export const STEP_MS = 1000 / 60;
-export const MAX_STEPS_PER_FRAME = 4;
+export const MAX_STEPS_PER_FRAME = 3;
 
 /** Gravity added to vertical speed each step (matter's default 0.001 * 16.67²). */
 export const GRAVITY_PER_STEP = 0.001 * STEP_MS * STEP_MS;

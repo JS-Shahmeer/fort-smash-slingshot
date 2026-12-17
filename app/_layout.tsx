@@ -9,9 +9,12 @@ import { useEffect, useState } from 'react';
 import { Platform } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { initAudio } from '@/audio/AudioManager';
+import { CrashPanel } from '@/components/CrashPanel';
+import { installCrashReporter } from '@/diagnostics/crashReporter';
 import { loadSkiaWeb } from '@/loadSkiaWeb';
 import { colors } from '@/theme';
 
+installCrashReporter();
 SplashScreen.preventAutoHideAsync().catch(() => {});
 
 /** On web, Skia needs CanvasKit (public/canvaskit.wasm) loaded before anything draws. Native is instant. */
@@ -65,6 +68,7 @@ export default function RootLayout() {
         <Stack.Screen name="settings" options={{ animation: 'fade_from_bottom', presentation: 'transparentModal' }} />
         <Stack.Screen name="play/[level]" options={{ animation: 'fade', gestureEnabled: false }} />
       </Stack>
+      <CrashPanel />
     </GestureHandlerRootView>
   );
 }

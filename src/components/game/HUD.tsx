@@ -1,5 +1,6 @@
 import { StyleSheet, View } from 'react-native';
-import Animated, { FadeInDown, FadeInUp } from 'react-native-reanimated';
+import { useEffect } from 'react';
+import Animated, { FadeInDown, FadeInUp, useAnimatedStyle, useSharedValue, withSequence, withTiming } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Icon } from '@/art/Icons';
 import type { FruitModel } from '@/game/GameSession';
@@ -20,6 +21,12 @@ type Props = {
 export function HUD({ score, levelLabel, fruits, onPause, onRestart }: Props) {
   const insets = useSafeAreaInsets();
   const shown = useCountUp(score, 450);
+  // Score pops a little each time it goes up.
+  const pop = useSharedValue(1);
+  useEffect(() => {
+    if (score > 0) pop.set(withSequence(withTiming(1.18, { duration: 90 }), withTiming(1, { duration: 220 })));
+  }, [score, pop]);
+  const popStyle = useAnimatedStyle(() => ({ transform: [{ scale: pop.value }] }));
   const side = { paddingLeft: Math.max(insets.left, 14), paddingRight: Math.max(insets.right, 14) };
   return (
     <View style={StyleSheet.absoluteFill} pointerEvents="box-none">
@@ -37,9 +44,11 @@ export function HUD({ score, levelLabel, fruits, onPause, onRestart }: Props) {
           <OutlinedText style={[type.small, { fontSize: 12, textAlign: 'right' }]} stroke={2} shadow={false} color={colors.secondary}>
             SCORE
           </OutlinedText>
-          <OutlinedText style={[type.number, { fontSize: 30, textAlign: 'right', lineHeight: 34 }]} stroke={3}>
-            {shown.toLocaleString('en-US')}
-          </OutlinedText>
+          <Animated.View style={[popStyle, { transformOrigin: 'right' }]}>
+            <OutlinedText style={[type.number, { fontSize: 30, textAlign: 'right', lineHeight: 34 }]} stroke={3}>
+              {shown.toLocaleString('en-US')}
+            </OutlinedText>
+          </Animated.View>
         </View>
       </Animated.View>
       <Animated.View entering={FadeInUp.delay(200).springify()} style={[styles.bottom, side]} pointerEvents="none">

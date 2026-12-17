@@ -3,6 +3,7 @@ import type { SharedValue } from 'react-native-reanimated';
 import type { Material } from '@/art/Block';
 import type { FruitType } from '@/art/Fruit';
 import { playSfx } from '@/audio/AudioManager';
+import { reportError } from '@/diagnostics/crashReporter';
 import type { SoundName } from '@/audio/sounds';
 import { haptics } from '@/audio/haptics';
 import { Camera } from './camera/Camera';
@@ -207,6 +208,9 @@ export class GameSession {
   }
 
   private disposed = false;
+  private lastPoses: number[] = [];
+  private lastCam: number[] = [];
+  private lastAim: number[] = [];
 
   start() {
     this.lastFrame = Date.now();
@@ -215,7 +219,14 @@ export class GameSession {
       const now = Date.now();
       const dt = Math.min(50, now - this.lastFrame);
       this.lastFrame = now;
-      this.frame(dt);
+      try {
+        this.frame(dt);
+      } catch (e) {
+        // Report once and stop this attempt rather than closing the app.
+        reportError(e, `game loop (level ${this.level.id}, phase ${this.phase})`);
+        this.disposed = true;
+        return;
+      }
       this.raf = requestAnimationFrame(loop);
     };
     this.raf = requestAnimationFrame(loop);
@@ -604,6 +615,14 @@ export class GameSession {
     haptics.medium();
     this.addScore(SCORE.goblin);
     this.float(x, y - g.r - 10, `+${SCORE.goblin}`, '#B8F07A', true);
+    if (this.goblins.every((o) => !o.alive)) {
+      // Last goblin: zoom punch, a heavy thump and a burst of stars.
+      this.camera.punch(0.14);
+      this.camera.shake(8);
+      haptics.heavy();
+      this.particles.burst(x, y, 14, { colors: COLOR_SETS.star, shape: Shape.Star, speed: 9, size: [12, 20], life: 1100, gravity: 0.06, up: 2 });
+      playSfx('starChime', 0.8);
+    } else this.camera.punch(0.04);
     this.emitModel();
   }
 
@@ -777,22 +796,38 @@ export class GameSession {
         poses[o + 5] = 0;
       }
     }
-    this.out.poses.set(poses);
+    // Only hand data to the UI thread when it changed: every set re-runs all the transforms there.
+    if (!sameArray(poses, this.lastPoses)) {
+      this.out.poses.set(poses);
+      this.lastPoses = poses;
+    }
 
     const cam = this.camera;
-    this.out.camera.set([cam.x + cam.shakeX, cam.y + cam.shakeY, cam.zoom]);
+    // Punch zooms around the screen centre: shift x/y so the middle of the view stays put.
+    const z = cam.zoom * cam.punchZoom;
+    const cx = cam.x + cam.W / 2 / cam.zoom - cam.W / 2 / z;
+    const cy = cam.y + (cam.H / 2 - cam.groundY) / cam.zoom - (cam.H / 2 - cam.groundY) / z;
+    const camOut = [cx + cam.shakeX, cy + cam.shakeY, z];
+    if (!sameArray(camOut, this.lastCam, 0.01)) {
+      this.out.camera.set(camOut);
+      this.lastCam = camOut;
+    }
 
     const dx = this.pouch.x - SLING.x;
     const dy = this.pouch.y + SLING.restY;
     const pull = Math.hypot(dx, dy);
-    this.out.aim.set([
+    const aimOut = [
       this.pouch.x,
       this.pouch.y,
       this.pulling ? 1 : 0,
       Math.min(1, pull / SLING.maxPull),
       pull > 1 ? -dx / pull : 0.4,
       pull > 1 ? -dy / pull : 0,
-    ]);
+    ];
+    if (!sameArray(aimOut, this.lastAim, 0.01)) {
+      this.out.aim.set(aimOut);
+      this.lastAim = aimOut;
+    }
 
     // Only send the trajectory and particles across when they change: they're the biggest arrays.
     const showTrajectory = this.pulling && pull >= SLING.minPull;
@@ -845,6 +880,12 @@ export class GameSession {
     while (pts.length < TRAJECTORY_DOTS * 2) pts.push(NaN, NaN);
     return pts;
   }
+}
+
+function sameArray(a: number[], b: number[], eps = 0.001) {
+  if (a.length !== b.length) return false;
+  for (let i = 0; i < a.length; i++) if (Math.abs(a[i] - b[i]) > eps) return false;
+  return true;
 }
 
 const EMPTY_TRAJECTORY = new Array(TRAJECTORY_DOTS * 2).fill(NaN);
