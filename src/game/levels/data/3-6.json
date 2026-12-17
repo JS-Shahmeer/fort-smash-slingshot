@@ -1,0 +1,77 @@
+{
+  "id": "3-6",
+  "name": "Bridge Keep",
+  "width": 2400,
+  "fruits": ["cherry", "banana", "watermelon", "grape"],
+  "hint": "Drop the bridge and the keep goes with it.",
+  "blocks": [
+    {
+      "m": "stone",
+      "x": 1050,
+      "y": 65.0,
+      "w": 140,
+      "h": 130,
+      "fixed": true
+    },
+    {
+      "m": "stone",
+      "x": 1450,
+      "y": 65.0,
+      "w": 140,
+      "h": 130,
+      "fixed": true
+    },
+    {
+      "m": "wood",
+      "x": 1250,
+      "y": 141.0,
+      "w": 300,
+      "h": 20
+    },
+    {
+      "m": "stone",
+      "x": 1410.0,
+      "y": 166.0,
+      "w": 20,
+      "h": 70
+    },
+    {
+      "m": "stone",
+      "x": 1490.0,
+      "y": 166.0,
+      "w": 20,
+      "h": 70
+    },
+    {
+      "m": "wood",
+      "x": 1450,
+      "y": 212.0,
+      "w": 100,
+      "h": 20
+    }
+  ],
+  "goblins": [
+    {
+      "x": 1250,
+      "y": 174,
+      "size": "medium"
+    },
+    {
+      "x": 1250,
+      "y": 22,
+      "size": "medium",
+      "hat": "helmet"
+    },
+    {
+      "x": 1450,
+      "y": 147,
+      "size": "small"
+    },
+    {
+      "x": 1450,
+      "y": 239,
+      "size": "small"
+    }
+  ],
+  "stars": [20000, 31000, 42000]
+}

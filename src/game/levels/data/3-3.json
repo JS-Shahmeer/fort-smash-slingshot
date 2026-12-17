@@ -1,0 +1,69 @@
+{
+  "id": "3-3",
+  "name": "Barracks",
+  "width": 2200,
+  "fruits": ["grape", "cherry", "watermelon"],
+  "hint": "Lots of goblins under one roof. Split them up!",
+  "blocks": [
+    {
+      "m": "stone",
+      "x": 1050,
+      "y": 45.0,
+      "w": 30,
+      "h": 90
+    },
+    {
+      "m": "stone",
+      "x": 1170,
+      "y": 45.0,
+      "w": 30,
+      "h": 90
+    },
+    {
+      "m": "stone",
+      "x": 1290,
+      "y": 45.0,
+      "w": 30,
+      "h": 90
+    },
+    {
+      "m": "stone",
+      "x": 1410,
+      "y": 45.0,
+      "w": 30,
+      "h": 90
+    },
+    {
+      "m": "wood",
+      "x": 1230,
+      "y": 101.0,
+      "w": 400,
+      "h": 20
+    },
+    {
+      "m": "stone",
+      "x": 1230,
+      "y": 132.0,
+      "w": 60,
+      "h": 40
+    }
+  ],
+  "goblins": [
+    {
+      "x": 1110,
+      "y": 16,
+      "size": "small"
+    },
+    {
+      "x": 1230,
+      "y": 16,
+      "size": "small"
+    },
+    {
+      "x": 1350,
+      "y": 16,
+      "size": "small"
+    }
+  ],
+  "stars": [16000, 22000, 28000]
+}

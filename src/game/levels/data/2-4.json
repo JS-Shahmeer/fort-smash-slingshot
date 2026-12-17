@@ -1,0 +1,56 @@
+{
+  "id": "2-4",
+  "name": "Snow Bridge",
+  "width": 2100,
+  "fruits": ["banana", "grape", "cherry"],
+  "hint": "Goblins on the bridge, goblins underneath!",
+  "blocks": [
+    {
+      "m": "ice",
+      "x": 1050,
+      "y": 45.0,
+      "w": 30,
+      "h": 90
+    },
+    {
+      "m": "ice",
+      "x": 1350,
+      "y": 45.0,
+      "w": 30,
+      "h": 90
+    },
+    {
+      "m": "wood",
+      "x": 1200,
+      "y": 101.0,
+      "w": 340,
+      "h": 20
+    },
+    {
+      "m": "ice",
+      "x": 1200,
+      "y": 142.0,
+      "w": 40,
+      "h": 60
+    }
+  ],
+  "goblins": [
+    {
+      "x": 1120,
+      "y": 128,
+      "size": "small"
+    },
+    {
+      "x": 1280,
+      "y": 128,
+      "size": "small"
+    },
+    {
+      "x": 1200,
+      "y": 22,
+      "size": "medium",
+      "hat": "helmet"
+    }
+  ],
+  "stars": [15000, 21000, 26000]
+}

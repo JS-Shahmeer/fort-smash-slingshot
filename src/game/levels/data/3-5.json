@@ -1,0 +1,79 @@
+{
+  "id": "3-5",
+  "name": "Armoury",
+  "width": 2300,
+  "fruits": ["watermelon", "pineapple", "cherry", "grape"],
+  "hint": "Helmets everywhere. Hit them hard!",
+  "blocks": [
+    {
+      "m": "stone",
+      "x": 1080.0,
+      "y": 45.0,
+      "w": 20,
+      "h": 90
+    },
+    {
+      "m": "stone",
+      "x": 1220.0,
+      "y": 45.0,
+      "w": 20,
+      "h": 90
+    },
+    {
+      "m": "wood",
+      "x": 1150,
+      "y": 101.0,
+      "w": 160,
+      "h": 20
+    },
+    {
+      "m": "stone",
+      "x": 1310.0,
+      "y": 60.0,
+      "w": 20,
+      "h": 120
+    },
+    {
+      "m": "stone",
+      "x": 1450.0,
+      "y": 60.0,
+      "w": 20,
+      "h": 120
+    },
+    {
+      "m": "wood",
+      "x": 1380,
+      "y": 131.0,
+      "w": 160,
+      "h": 20
+    },
+    {
+      "m": "stone",
+      "x": 1380,
+      "y": 167.0,
+      "w": 50,
+      "h": 50
+    }
+  ],
+  "goblins": [
+    {
+      "x": 1150,
+      "y": 22,
+      "size": "medium",
+      "hat": "helmet"
+    },
+    {
+      "x": 1150,
+      "y": 134,
+      "size": "medium",
+      "hat": "helmet"
+    },
+    {
+      "x": 1380,
+      "y": 22,
+      "size": "medium",
+      "hat": "helmet"
+    }
+  ],
+  "stars": [16000, 27000, 38000]
+}
